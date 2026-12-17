@@ -1,78 +1,91 @@
-# Sera-CI
+# SERA·CI — Speech Emotion Recognition for Cybercrime Investigation (prototype)
 
-**Real-time speech emotion analysis to help prioritise cybercrime calls.**
+Real-time and recorded call analysis that gives officers an **indicative** urgency signal.
+Emotion predictions are **not evidence** of intent, honesty or guilt. A human always decides.
 
-A college engineering prototype. It analyses live or recorded speech, estimates emotional signals and gives an urgency level so a human officer can decide which call to hear first.
+> **Status: Step 1 of 2 (backend first).**
+> Done: fixes, emotion2vec+ model, live analysis, uploaded-call timeline, urgency scoring, tests, evaluation script.
+> **Not done yet (Step 2):** officer login (hashed passwords), SQLite metadata history, human confirm/override log, consent
+> audit. History and the dashboard currently still use this browser's `localStorage` (`sera_history`, metadata only, no audio).
 
-> Predictions are indicative signals only. They are not evidence of intention, honesty or guilt. A human always makes the decision.
+## What changed in this step
 
-## Features
+| Request | Where |
+|---|---|
+| Live recording fix (`WaveSurfer.Record`) | already correct in `index.html` (`WaveSurfer.Record`); verified by reading the code, not by running it |
+| Paid icon `fa-waveform-lines` | not present in the uploaded file; `fa-wave-square` is used |
+| Dashboard computed from saved analyses, with empty state | `updateDashboard()` in `index.html` |
+| Out-of-date "simulated" / Hugging Face text | replaced on Analyse, Results, About, Dashboard, Home, footer |
+| Fake "frequency irregularities" / "reduced energy" | removed; replaced by measured pitch variation, speaking-rate proxy and pauses (`audio_utils.measure_features`) |
+| Model | `iic/emotion2vec_plus_base` via FunASR, name configurable (`SERA_MODEL`) |
+| Live windows | AudioWorklet → 16 kHz mono → 4 s WAV every 2 s → Socket.IO (`static/live.js`) |
+| Uploaded calls | sliding 4 s windows, clickable timeline, play a moment |
+| Urgency 0–100 | sustained median over 3 windows, fear/sad/angry weighted, all in `config.py` |
+| Honesty | distress = labelled combined score; nervousness = measured features marked "not validated"; "Uncertain" below 40 % confidence |
+| Privacy | audio only in memory / one temp file deleted in `finally`; size + type limits; same-origin only; binds to 127.0.0.1 |
 
-- Live microphone analysis (4-second windows, updated every 2 seconds)
-- WAV / MP3 upload with a clickable call timeline
-- Emotion labels from the pretrained [emotion2vec+ base](https://huggingface.co/emotion2vec/emotion2vec_plus_base) model, run locally on CPU
-- Urgency score (0–100) based on sustained fear, anger and sadness
-- Combined distress score, plus measured pitch variation, speaking rate and pauses (not validated)
-- Dashboard and history stored in the browser (analysis details only)
+## Files
 
-## How it works
-
-Browser → Flask + Socket.IO → ffmpeg decode → 4-second windows → emotion2vec+ → urgency rules → results
-
-Weights and thresholds are in `config.py`. High is 55 or more, Medium 30–54. They are chosen by hand, not tuned on real call data. Clips too short to show a sustained pattern are limited to Medium.
-
-## Setup (Windows)
-
-Needs Python 3.11 and ffmpeg.
-
-```powershell
-winget install Python.Python.3.11
-winget install Gyan.FFmpeg
+```
+app.py              Flask + Socket.IO server (/, /analyse, /health, /config, live events)
+config.py           ALL weights, thresholds, limits (edit urgency here)
+emotion_model.py    FunASR wrapper + label mapping ("生气/angry" -> angry)
+audio_utils.py      ffmpeg decode, windowing, silence gate, measured features
+urgency.py          0-100 sustained urgency + plain explanation
+pipeline.py         windows -> model -> urgency -> result JSON
+static/live.js, static/pcm-worklet.js   browser live capture
+index.html          the existing red/black UI (upgraded, not rebuilt)
+test_core.py        unit tests (no model/ffmpeg needed)
+smoke_test.py       end-to-end check against the running server
+evaluate_ravdess.py per-emotion evaluation on RAVDESS
 ```
 
-Reopen PowerShell in the project folder:
+## Windows setup (exact steps)
 
-```powershell
-py -3.11 -m venv .venv
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
-python app.py
-```
+1. Install **Python 3.10 or 3.11** from python.org (tick "Add python.exe to PATH").
+2. Install **ffmpeg**: open PowerShell and run `winget install Gyan.FFmpeg`, then **close and reopen PowerShell**.
+   Check: `ffmpeg -version`. (Manual alternative: download a build from gyan.dev, unzip to `C:\ffmpeg`,
+   add `C:\ffmpeg\bin` to PATH, or set `SERA_FFMPEG=C:\ffmpeg\bin\ffmpeg.exe`.)
+3. In the project folder:
+   ```
+   python -m venv .venv
+   .venv\Scripts\activate
+   python -m pip install --upgrade pip
+   pip install -r requirements.txt
+   ```
+   The first install is large (PyTorch). If `torch` fails, install the CPU build from pytorch.org, then rerun the last command.
+4. Run the unit tests (no model needed): `python -m unittest test_core -v`
+5. Start the server: `python app.py`. The **first start downloads the model** (internet needed, a few hundred MB, from ModelScope).
+6. Open **http://127.0.0.1:5000** (open it through Flask, not by double-clicking `index.html`).
+   Microphone access works on `127.0.0.1`/`localhost`; other machines need HTTPS.
+7. End-to-end check (second terminal, venv active): `python smoke_test.py`
 
-Open http://127.0.0.1:5000. Do not open `index.html` directly. The first start downloads the model.
+## Evaluation (RAVDESS)
 
-## Evaluation
+1. Download `Audio_Speech_Actors_01-24.zip` from https://zenodo.org/records/1188976 and unzip.
+2. `python evaluate_ravdess.py --data "C:\path\to\Audio_Speech_Actors_01-24" --limit 40`
+   (`--limit 0` = all 1,440 files, slower.)
+3. Results are written to `evaluation/ravdess_results.md`. **No accuracy numbers are included in this repo because
+   none have been run yet.** RAVDESS is acted, studio-quality North-American English — it says nothing about
+   Hindi/Marathi, Indian accents or phone audio.
 
-140 clips from [RAVDESS](https://zenodo.org/records/1188976) (20 per emotion):
+## Tuning urgency
 
-| Emotion | Correct | Recall |
-|---|---|---|
-| Angry | 20/20 | 100% |
-| Sad | 20/20 | 100% |
-| Disgusted | 20/20 | 100% |
-| Neutral | 19/20 | 95% |
-| Surprised | 19/20 | 95% |
-| Happy | 18/20 | 90% |
-| Fearful | 16/20 | 80% |
-| **Total** | **132/140** | **94.3%** |
+Open `config.py`: `URGENCY_WEIGHTS`, `SUSTAIN_WINDOWS`, `HIGH_THRESHOLD`, `MEDIUM_THRESHOLD`.
+These are reasoned starting values, **not** tuned on real call data.
 
-Reproduce with `python evaluate_ravdess.py --data <RAVDESS folder> --limit 20`.
+## What I could NOT run or test (be aware)
 
-## Limitations
+- **Nothing was executed.** This environment has no Python, ffmpeg, FunASR or microphone. Every Python file and the
+  browser code were written but **not run**. Please run steps 4, 5 and 7 above and send me any error text.
+- The FunASR call (`AutoModel.generate` with a NumPy array, `labels`/`scores` keys) follows the documented emotion2vec+
+  usage but is unverified here; if the array input fails, the code falls back to a temporary WAV automatically.
+- The exact English label strings from FunASR were not observed; the mapper is covered by unit tests for the expected formats.
+- Live microphone streaming, AudioWorklet, Socket.IO and the timeline UI are untested in a real browser session.
+- No accuracy figures exist (see Evaluation).
+- Accuracy on **Hindi, Marathi, Indian accents and phone-quality audio is not validated** (also stated on the About page).
 
-- RAVDESS is acted, studio-recorded North American English. Real calls are likely to be harder.
-- Not validated on Hindi, Marathi, Indian accents or phone-quality audio.
-- The evaluation covers emotion labels only, not the urgency score.
-- The model has no "nervousness" or "distress" class.
-- No login or access control yet. Run it locally only.
+## Next step (Step 2, after you confirm Step 1 works)
 
-## Planned
-
-- Officer login with hashed passwords
-- Database history
-- Officer override of urgency, with an audit log
-
-## Credits
-
-Built with AI assistance (Gen Spark and Claude). Uses emotion2vec+ through FunASR; see the model page for its terms. RAVDESS audio is not included in this repository.
+Officer login with hashed passwords, SQLite metadata history replacing `localStorage`, confirm/override urgency with a note
+and an audit trail (who / what / when), and server-side dashboard statistics.

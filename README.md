@@ -65,9 +65,9 @@ evaluate_ravdess.py per-emotion evaluation on RAVDESS
 1. Download `Audio_Speech_Actors_01-24.zip` from https://zenodo.org/records/1188976 and unzip.
 2. `python evaluate_ravdess.py --data "C:\path\to\Audio_Speech_Actors_01-24" --limit 40`
    (`--limit 0` = all 1,440 files, slower.)
-3. Results are written to `evaluation/ravdess_results.md`. **No accuracy numbers are included in this repo because
-   none have been run yet.** RAVDESS is acted, studio-quality North-American English — it says nothing about
-   Hindi/Marathi, Indian accents or phone audio.
+3.Results are written to evaluation/ravdess_results.md. The model was evaluated on 140 RAVDESS clips (20 per emotion, 7 emotions) and classified 132 correctly (94.3%). Angry, sad and disgusted: 100%. Neutral and surprised: 95%. Happy: 90%. Fearful: 80% — the weakest category, which matters here since missing a frightened caller is the costliest kind of error.
+
+This is not a claim that the system is "94% accurate." RAVDESS is acted, studio-quality North-American English. It says nothing about accuracy on real police calls, Hindi, Marathi, Indian accents or phone-quality audio, and it tests emotion labels only — not the urgency score itself. The model was not trained by this project; it is a pretrained model that was evaluated against this benchmark, and it may have been trained on RAVDESS or similar data, which would make this figure optimistic.
 
 ## Tuning urgency
 

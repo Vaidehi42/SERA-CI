@@ -91,3 +91,11 @@ MIN_VOICED_S_FOR_FEATURES = 1.0
 # ------------------------------------------------------- server (Flask) ----
 HOST = os.environ.get("SERA_HOST", "127.0.0.1")   # local only by default
 PORT = int(os.environ.get("SERA_PORT", "5000"))
+
+# ------------------------------------------------------ Step 2: storage ----
+_PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA_DIR = os.environ.get("SERA_DATA_DIR", os.path.join(_PROJECT_ROOT, "data"))
+DB_PATH = os.environ.get("SERA_DB", os.path.join(DATA_DIR, "sera.sqlite3"))
+SESSION_HOURS = int(os.environ.get("SERA_SESSION_HOURS", "8"))
+# Set to "1" when serving over HTTPS so the session cookie is Secure.
+COOKIE_SECURE = os.environ.get("SERA_COOKIE_SECURE", "0") == "1"

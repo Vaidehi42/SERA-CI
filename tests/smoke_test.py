@@ -1,21 +1,35 @@
 """
-End-to-end smoke test. Needs the server running (python app.py) and the model loaded.
-Sends a synthetic 6-second 'voice-like' tone to /analyse and checks the response shape.
-A tone is NOT real speech, so the emotion label itself means nothing here; this only
-proves ffmpeg decoding, windowing, the model call and the JSON contract work.
+End-to-end smoke test. Needs the server running (python backend/app.py), the model loaded,
+and an existing officer account.
 
+Set credentials in the environment first, for example:
+    $env:SERA_USER = "admin"
+    $env:SERA_PASSWORD = "your-password"
     python tests/smoke_test.py
+
+Logs in, sends a synthetic 6-second 'voice-like' tone to /analyse and checks the response.
+A tone is NOT real speech, so the emotion label itself means nothing here; this only
+proves login, CSRF, ffmpeg decoding, windowing, the model call and the JSON contract work.
 """
+import http.cookiejar
 import io
 import json
+import os
+import sys
+import urllib.error
 import urllib.request
 import uuid
 import wave
 
 import numpy as np
 
-BASE = "http://127.0.0.1:5000"
+BASE = os.environ.get("SERA_BASE", "http://127.0.0.1:5000")
 SR = 16000
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
 
 
 def make_wav():
@@ -28,21 +42,44 @@ def make_wav():
     return buf.getvalue()
 
 
-def post(wav):
+def open_json(opener, path, data=None, headers=None):
+    req = urllib.request.Request(BASE + path, data=data, headers=headers or {})
+    try:
+        with opener.open(req, timeout=60) as r:
+            return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", "replace")
+        raise SystemExit("HTTP %d on %s: %s" % (e.code, path, body))
+
+
+def post_analyse(opener, csrf, wav):
     b = uuid.uuid4().hex
     body = (
         ("--%s\r\nContent-Disposition: form-data; name=\"source\"\r\n\r\nUploaded\r\n" % b).encode()
         + ("--%s\r\nContent-Disposition: form-data; name=\"audio\"; filename=\"t.wav\"\r\n"
            "Content-Type: audio/wav\r\n\r\n" % b).encode() + wav + ("\r\n--%s--\r\n" % b).encode()
     )
-    req = urllib.request.Request(BASE + "/analyse", data=body,
-                                 headers={"Content-Type": "multipart/form-data; boundary=" + b})
-    return json.loads(urllib.request.urlopen(req, timeout=300).read())
+    headers = {"Content-Type": "multipart/form-data; boundary=" + b, "X-CSRF-Token": csrf}
+    return open_json(opener, "/analyse", data=body, headers=headers)
 
 
 if __name__ == "__main__":
-    print("health:", json.loads(urllib.request.urlopen(BASE + "/health").read()))
-    r = post(make_wav())
+    user = os.environ.get("SERA_USER")
+    password = os.environ.get("SERA_PASSWORD")
+    if not user or not password:
+        sys.exit("Set SERA_USER and SERA_PASSWORD first (see backend/manage.py create-user).")
+
+    jar = http.cookiejar.CookieJar()
+    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+    print("health:", open_json(opener, "/health"))
+
+    login = open_json(opener, "/api/login",
+                      data=json.dumps({"username": user, "password": password}).encode(),
+                      headers={"Content-Type": "application/json"})
+    csrf = login["csrf"]
+    print("signed in as:", login["user"]["username"], "(%s)" % login["user"]["role"])
+
+    r = post_analyse(opener, csrf, make_wav())
     need = ["caseId", "dominant", "confidence", "scores", "urgency", "urgencyScore",
             "urgencyExplanation", "timeline", "distress", "features", "indicators", "limitations"]
     missing = [k for k in need if k not in r]

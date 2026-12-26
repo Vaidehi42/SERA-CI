@@ -1,18 +1,23 @@
 """
-SERA·CI Flask backend (step 1: model, upload analysis, live WebSocket, urgency).
+SERA·CI Flask backend (Step 2: officer login, SQLite history, review/audit trail).
 
 Run:  python backend/app.py   then open http://127.0.0.1:5000
-Login + SQLite history are planned for the next step and are NOT in this file yet.
+Create the first user with:  python backend/manage.py create-user <username> --role admin
 """
+import datetime
+import functools
+import hmac
 import logging
 import os
+import secrets
 import time
 
-from flask import Flask, jsonify, request, send_from_directory
+from flask import Flask, g, jsonify, request, send_from_directory, session
 from flask_socketio import SocketIO, emit
 
 import audio_utils
 import config
+import database
 import pipeline
 import urgency
 from emotion_model import EmotionModel, SHORT
@@ -23,14 +28,45 @@ log = logging.getLogger("sera.app")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(BASE_DIR)
 FRONTEND_DIR = os.path.join(PROJECT_ROOT, "frontend")
+
+
+def _load_secret_key():
+    """Session signing key: SERA_SECRET_KEY env var, else data/secret.key (generated once)."""
+    env = os.environ.get("SERA_SECRET_KEY")
+    if env:
+        return env
+    path = os.path.join(config.DATA_DIR, "secret.key")
+    try:
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                value = f.read().strip()
+            if value:
+                return value
+        os.makedirs(config.DATA_DIR, exist_ok=True)
+        value = secrets.token_hex(32)
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(value)
+        return value
+    except OSError:
+        log.warning("Could not persist a session key; sessions will end when the server restarts.")
+        return secrets.token_hex(32)
+
+
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD_MB * 1024 * 1024
+app.config["SECRET_KEY"] = _load_secret_key()
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = config.COOKIE_SECURE
+app.config["PERMANENT_SESSION_LIFETIME"] = datetime.timedelta(hours=config.SESSION_HOURS)
 # cors_allowed_origins=None => same-origin only (no wildcard CORS). The page is served by this same server.
 socketio = SocketIO(app, async_mode="threading", cors_allowed_origins=None,
                     max_http_buffer_size=2 * 1024 * 1024)
 
 model = EmotionModel()
 _model_error = None
+_db_ready_path = None
 
 
 def ensure_model():
@@ -45,12 +81,66 @@ def ensure_model():
         raise
 
 
+def ensure_db():
+    """Create the SQLite schema once per configured database path."""
+    global _db_ready_path
+    if _db_ready_path != config.DB_PATH:
+        database.init_db()
+        _db_ready_path = config.DB_PATH
+
+
+# ------------------------------------------------------------- auth utils ---
+def current_user():
+    uid = session.get("user_id")
+    if not uid:
+        return None
+    user = database.get_user_by_id(uid)
+    if not user:
+        session.clear()
+        return None
+    return user
+
+
+def login_required(roles=None):
+    """Require a logged-in officer and a valid CSRF token on mutating requests."""
+    def deco(fn):
+        @functools.wraps(fn)
+        def wrap(*args, **kwargs):
+            ensure_db()
+            user = current_user()
+            if not user:
+                return jsonify({"error": "Please log in."}), 401
+            if request.method not in ("GET", "HEAD", "OPTIONS"):
+                sent = request.headers.get("X-CSRF-Token", "")
+                expected = session.get("csrf", "")
+                if not sent or not expected or not hmac.compare_digest(sent, expected):
+                    return jsonify({"error": "Invalid or missing security token. Reload the page and try again."}), 403
+            if roles and user["role"] not in roles:
+                return jsonify({"error": "You do not have permission for this action."}), 403
+            g.user = user
+            return fn(*args, **kwargs)
+        return wrap
+    return deco
+
+
+@app.before_request
+def _before_request():
+    ensure_db()
+
+
 # ------------------------------------------------------------------ pages ---
 @app.after_request
 def security_headers(resp):
     resp.headers["X-Content-Type-Options"] = "nosniff"
     resp.headers["Referrer-Policy"] = "no-referrer"
+    resp.headers["X-Frame-Options"] = "DENY"
     resp.headers["Cache-Control"] = "no-store"
+    resp.headers["Content-Security-Policy"] = (
+        "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+        "style-src 'self' 'unsafe-inline'; font-src 'self'; "
+        "img-src 'self' data: blob:; media-src 'self' blob:; "
+        "connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    )
     return resp
 
 
@@ -80,6 +170,56 @@ def public_config():
                     "thresholds": {"high": config.HIGH_THRESHOLD, "medium": config.MEDIUM_THRESHOLD}})
 
 
+# ------------------------------------------------------------------- auth ---
+@app.post("/api/login")
+def api_login():
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username") or "")
+    password = str(data.get("password") or "")
+    if not username or not password:
+        return jsonify({"error": "Enter your username and password."}), 400
+    user = database.authenticate(username, password)
+    if not user:
+        return jsonify({"error": "Invalid username or password."}), 401
+    session.clear()
+    session["user_id"] = user["id"]
+    session["csrf"] = secrets.token_urlsafe(32)
+    session.permanent = True
+    return jsonify({"user": user, "csrf": session["csrf"]})
+
+
+@app.post("/api/logout")
+@login_required()
+def api_logout():
+    database.audit_event(g.user["id"], "logout")
+    session.clear()
+    return jsonify({"ok": True})
+
+
+@app.get("/api/me")
+def api_me():
+    user = current_user()
+    if not user:
+        return jsonify({"error": "Not logged in."}), 401
+    token = session.get("csrf")
+    if not token:
+        token = session["csrf"] = secrets.token_urlsafe(32)
+    return jsonify({"user": user, "csrf": token,
+                    "liveConsentAt": database.latest_consent(user["id"])})
+
+
+@app.post("/api/consent")
+@login_required()
+def api_consent():
+    data = request.get_json(silent=True) or {}
+    context = str(data.get("context") or "live_recording")
+    try:
+        database.record_consent(g.user["id"], context)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"ok": True, "consentedAt": database.latest_consent(g.user["id"], context)}), 201
+
+
 # ---------------------------------------------------------------- upload ---
 @app.errorhandler(413)
 def too_large(_e):
@@ -87,6 +227,7 @@ def too_large(_e):
 
 
 @app.post("/analyse")
+@login_required()
 def analyse():
     f = request.files.get("audio")
     if f is None or not f.filename:
@@ -116,7 +257,75 @@ def analyse():
     finally:
         samples = None                   # audio discarded after processing
 
+    database.audit_event(
+        g.user["id"], "analysis_run", case_id=result.get("caseId"),
+        detail={"source": source, "duration": result.get("duration"),
+                "windowsAnalysed": result.get("windowsAnalysed"),
+                "urgency": result.get("urgency")},
+    )
     return jsonify(result)
+
+
+# ----------------------------------------------------------------- cases ---
+@app.post("/api/cases")
+@login_required()
+def api_save_case():
+    data = request.get_json(silent=True)
+    try:
+        out = database.save_case(g.user["id"], data)
+    except ValueError as e:
+        status = 409 if "already" in str(e).lower() else 400
+        return jsonify({"error": str(e)}), status
+    return jsonify(out), 201
+
+
+@app.get("/api/cases")
+@login_required()
+def api_list_cases():
+    try:
+        limit = int(request.args.get("limit", 500))
+    except (TypeError, ValueError):
+        limit = 500
+    return jsonify({"cases": database.list_cases(limit)})
+
+
+@app.get("/api/cases/<case_id>")
+@login_required()
+def api_get_case(case_id):
+    case = database.get_case(case_id)
+    if not case:
+        return jsonify({"error": "Case not found."}), 404
+    return jsonify({"case": case})
+
+
+@app.post("/api/cases/<case_id>/review")
+@login_required()
+def api_review_case(case_id):
+    data = request.get_json(silent=True) or {}
+    try:
+        review = database.save_review(g.user["id"], case_id, data.get("decision"),
+                                      data.get("urgency"), data.get("note"))
+    except LookupError as e:
+        return jsonify({"error": str(e)}), 404
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"ok": True, "review": review, "case": database.get_case(case_id)}), 201
+
+
+@app.get("/api/dashboard")
+@login_required()
+def api_dashboard():
+    return jsonify(database.dashboard_stats())
+
+
+@app.get("/api/audit")
+@login_required(roles=("supervisor", "admin"))
+def api_audit():
+    try:
+        limit = int(request.args.get("limit", 200))
+    except (TypeError, ValueError):
+        limit = 200
+    return jsonify({"events": database.list_audit(limit)})
 
 
 # ------------------------------------------------------------------ live ---
@@ -126,9 +335,14 @@ _sessions = {}
 
 @socketio.on("connect")
 def on_connect():
-    _sessions[request.sid] = {"risks": [], "count": 0}
+    ensure_db()
+    user = current_user()
+    if not user:
+        return False
+    _sessions[request.sid] = {"risks": [], "count": 0, "userId": user["id"]}
     emit("ready", {"windowSeconds": config.WINDOW_S, "hopSeconds": config.HOP_S,
-                   "modelLoaded": model.loaded})
+                   "modelLoaded": model.loaded, "user": user["username"]})
+    return True
 
 
 @socketio.on("disconnect")
@@ -138,14 +352,19 @@ def on_disconnect():
 
 @socketio.on("reset")
 def on_reset():
-    _sessions[request.sid] = {"risks": [], "count": 0}
+    if request.sid in _sessions:
+        _sessions[request.sid] = {"risks": [], "count": 0,
+                                  "userId": _sessions[request.sid].get("userId")}
 
 
 @socketio.on("audio_window")
 def on_audio_window(data):
-    """data = {seq: int, wav: bytes (16-bit mono 16 kHz WAV, ~4 s), sentAt: ms}"""
+    """data = {seq: int, wav: bytes (16-bit mono 16 kHz WAV, ~4 s)}"""
+    if request.sid not in _sessions:
+        emit("window_error", {"seq": None, "error": "Not signed in."})
+        return
     t0 = time.perf_counter()
-    sess = _sessions.setdefault(request.sid, {"risks": [], "count": 0})
+    sess = _sessions[request.sid]
     seq = data.get("seq") if isinstance(data, dict) else None
     wav = data.get("wav") if isinstance(data, dict) else None
     if not isinstance(wav, (bytes, bytearray)) or len(wav) > 400_000:
@@ -193,6 +412,7 @@ def on_audio_window(data):
 
 
 if __name__ == "__main__":
+    ensure_db()
     if config.PRELOAD_MODEL:
         try:
             ensure_model()

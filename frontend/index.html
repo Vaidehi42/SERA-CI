@@ -54,10 +54,12 @@ section[id]{scroll-margin-top:90px}
 .skip-link:focus{left:12px}
 .nav{position:fixed;top:0;left:0;right:0;height:var(--nav-h);z-index:100;background:rgba(9,5,5,0.85);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-bottom:1px solid var(--border);transition:box-shadow .3s ease;}
 .nav.scrolled{box-shadow:0 6px 30px rgba(255,48,48,0.12)}
-.nav-inner{height:100%;display:flex;align-items:center;justify-content:space-between;gap:24px}
+.nav-inner{height:100%;display:flex;align-items:center;justify-content:space-between;gap:18px}
 .logo{font-family:var(--font-mono);font-weight:700;font-size:1.25rem;color:var(--white);text-decoration:none;letter-spacing:.04em}
 .logo .dot{color:var(--red);text-shadow:0 0 6px var(--red),0 0 14px var(--red);margin:0 1px}
-.nav-links{list-style:none;display:flex;gap:6px;align-items:center}
+.nav-links{list-style:none;display:flex;gap:6px;align-items:center;margin-left:auto}
+.nav-user{display:flex;align-items:center;gap:10px}
+.nav-user-name{font-size:.88rem;font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .nav-links a{position:relative;display:block;padding:8px 14px;color:var(--muted);text-decoration:none;font-weight:500;font-size:.95rem;transition:color .25s ease;}
 .nav-links a::after{content:'';position:absolute;left:14px;right:14px;bottom:2px;height:2px;background:var(--red);box-shadow:0 0 8px var(--red);transform:scaleX(0);transform-origin:left;transition:transform .3s ease;}
 .nav-links a:hover,.nav-links a:focus-visible{color:var(--white)}
@@ -235,6 +237,21 @@ tbody tr:last-child td{border-bottom:none}
 .report-meta dt{font-size:.82rem;color:var(--muted);margin-bottom:4px}
 .report-meta dd{font-size:.98rem;color:var(--white)}
 .modal h4{font-size:1rem;margin:22px 0 14px;color:var(--white)}
+.login-card{width:min(460px,100%)}
+.login-head{display:flex;align-items:center;gap:10px;margin-bottom:18px;font-family:var(--font-mono);font-weight:700;letter-spacing:.04em}
+.login-head .dot{color:var(--red)}
+.field{display:flex;flex-direction:column;gap:6px;margin-bottom:16px}
+.field label{font-size:.86rem;color:var(--muted);font-weight:600}
+.field input,.field select,.field textarea{width:100%;padding:12px 14px;border-radius:10px;border:1px solid var(--border);background:rgba(9,5,5,.78);color:var(--white);font:inherit;transition:border-color .2s ease,box-shadow .2s ease}
+.field textarea{min-height:96px;resize:vertical}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--red);box-shadow:0 0 0 3px rgba(255,48,48,.18)}
+.field select option{background:#1A0808;color:#fff}
+.btn-block{width:100%}
+body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:none !important}
+.review-box{margin-top:12px;padding:18px;border:1px solid rgba(255,48,48,.25);border-radius:12px;background:rgba(9,5,5,.45);margin-bottom:16px}
+.review-item{padding:10px 12px;border-left:3px solid var(--red);margin-bottom:10px;background:rgba(255,48,48,.06);border-radius:0 8px 8px 0;font-size:.92rem}
+.review-item .review-meta{font-size:.8rem;color:var(--muted);margin-bottom:4px}
+.review-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .toast{position:fixed;right:20px;bottom:24px;z-index:250;padding:14px 20px;border-radius:12px;background:rgba(26,8,8,.95);border:1px solid var(--red);box-shadow:var(--glow-strong);color:var(--white);font-size:.93rem;opacity:0;transform:translateY(12px);pointer-events:none;transition:all .35s var(--ease);max-width:calc(100% - 40px);}
 .toast.show{opacity:1;transform:none}
 .footer{border-top:1px solid var(--border);padding:34px 0;background:rgba(9,5,5,.92);font-size:.9rem}
@@ -255,7 +272,9 @@ tbody tr:last-child td{border-bottom:none}
   .nav-links.open{opacity:1;visibility:visible;transform:none}
   .nav-links a{padding:14px 12px}
   .nav-links a::after{left:12px;right:12px}
-  .grid-2,.grid-3,.grid-4,.results-top,.results-bottom,.pros-cons{grid-template-columns:1fr}
+  .grid-2,.grid-3,.grid-4,.results-top,.results-bottom,.pros-cons,.review-grid{grid-template-columns:1fr}
+  .nav-user .nav-user-name,.nav-user .badge{display:none}
+  .nav-user{gap:6px}
   .consent{grid-template-columns:1fr;text-align:left;padding:22px}
   .consent-icon{width:60px;height:60px;font-size:1.4rem}
   .consent .btn{width:100%}
@@ -280,23 +299,49 @@ tbody tr:last-child td{border-bottom:none}
 }
 </style>
 </head>
-<body>
+<body class="auth-locked">
 <a class="skip-link" href="#home">Skip to content</a>
 <header class="nav" id="nav">
   <div class="container nav-inner">
     <a href="#home" class="logo" data-page-link="home" aria-label="SERA CI home">SERA<span class="dot">·</span>CI</a>
-    <button class="hamburger" id="hamburger" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
-      <span></span><span></span><span></span>
-    </button>
     <ul class="nav-links" id="nav-links">
       <li><a href="#home" data-page-link="home">Home</a></li>
       <li><a href="#dashboard" data-page-link="dashboard">Dashboard</a></li>
       <li><a href="#analyse" data-page-link="analyse">Analyse</a></li>
       <li><a href="#history" data-page-link="history">History</a></li>
+      <li id="nav-audit-item" hidden><a href="#audit" data-page-link="audit">Audit log</a></li>
       <li><a href="#about" data-page-link="about">About</a></li>
     </ul>
+    <div class="nav-user" id="nav-user" hidden>
+      <span class="nav-user-name" id="nav-user-name"></span>
+      <span class="badge emo-neu" id="nav-user-role"></span>
+      <button class="btn btn-ghost btn-sm" id="logout-btn" type="button"><i class="fa-solid fa-arrow-right-from-bracket"></i> Log out</button>
+    </div>
+    <button class="hamburger" id="hamburger" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
+      <span></span><span></span><span></span>
+    </button>
   </div>
 </header>
+<div class="modal open" id="login-gate" aria-hidden="false" role="dialog" aria-modal="true" aria-labelledby="login-title">
+  <div class="glass modal-card login-card">
+    <div class="login-head">SERA<span class="dot">·</span>CI</div>
+    <h2 id="login-title" style="font-size:1.45rem;margin-bottom:8px">Officer sign in</h2>
+    <p style="margin-bottom:22px">Sign in to analyse calls, save case metadata and record review decisions. Activity is logged for accountability.</p>
+    <div class="alert" id="login-error" role="alert" hidden style="margin:0 0 18px"><i class="fa-solid fa-circle-info"></i><span></span></div>
+    <form id="login-form" autocomplete="on" novalidate>
+      <div class="field">
+        <label for="login-user">Username</label>
+        <input id="login-user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+      </div>
+      <div class="field">
+        <label for="login-pass">Password</label>
+        <input id="login-pass" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button class="btn btn-primary btn-block" id="login-btn" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Sign in</button>
+    </form>
+    <p class="indicator-note">Accounts are created by an administrator on the server with <span class="mono">python backend/manage.py create-user &lt;username&gt;</span>. Audio is never stored; only analysis metadata and review decisions are kept.</p>
+  </div>
+</div>
 <main>
 <section id="home" class="page page-home" data-page="home">
   <div class="hero">
@@ -335,7 +380,7 @@ tbody tr:last-child td{border-bottom:none}
           <span class="step-num">Step 03</span>
           <div class="step-icon"><i class="fa-solid fa-chart-pie"></i></div>
           <h3>Review results</h3>
-          <p>Examine confidence scores, distress indicators and the recommended action, then save the outcome to investigation history.</p>
+          <p>Examine confidence scores, distress indicators and the recommended action, save the outcome to investigation history, then confirm or override the urgency with a note.</p>
         </article>
       </div>
     </div>
@@ -359,12 +404,12 @@ tbody tr:last-child td{border-bottom:none}
         <article class="glass feature-card reveal">
           <div class="step-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
           <h3>Investigation history</h3>
-          <p>Every saved analysis receives a case ID and remains available for review, with full reports on demand.</p>
+          <p>Every saved analysis receives a case ID and is stored in the server's SQLite history, with full reports and a human review trail on demand.</p>
         </article>
         <article class="glass feature-card reveal">
           <div class="step-icon"><i class="fa-solid fa-shield-halved"></i></div>
           <h3>Privacy-first</h3>
-          <p>Audio is never stored or transmitted without consent, and history retains analysis metadata only.</p>
+          <p>Audio is never stored or sent to third parties, live consent is recorded, and history retains de-identified analysis metadata only.</p>
         </article>
       </div>
     </div>
@@ -375,13 +420,15 @@ tbody tr:last-child td{border-bottom:none}
     <div class="section-head">
       <span class="kicker">Investigation overview</span>
       <h2>Investigation dashboard</h2>
-      <p>Summary computed from the analyses you have saved to history. Nothing on this page is sample data.</p>
+      <p>Summary computed from the saved analyses in the server database. Nothing on this page is sample data.</p>
     </div>
-    <div class="grid grid-4">
+    <div class="grid grid-3">
       <div class="glass stat-card reveal"><div class="stat-top"><span class="stat-label">Total calls analysed</span><div class="stat-icon"><i class="fa-solid fa-wave-square"></i></div></div><div class="stat-value" id="d-total">0</div></div>
-      <div class="glass stat-card reveal"><div class="stat-top"><span class="stat-label">High urgency</span><div class="stat-icon"><i class="fa-solid fa-shield-halved"></i></div></div><div class="stat-value accent" id="d-high">0</div></div>
+      <div class="glass stat-card reveal"><div class="stat-top"><span class="stat-label">High urgency (current)</span><div class="stat-icon"><i class="fa-solid fa-shield-halved"></i></div></div><div class="stat-value accent" id="d-high">0</div></div>
       <div class="glass stat-card reveal"><div class="stat-top"><span class="stat-label">Analysed today</span><div class="stat-icon"><i class="fa-solid fa-clock-rotate-left"></i></div></div><div class="stat-value" id="d-today">0</div></div>
       <div class="glass stat-card reveal"><div class="stat-top"><span class="stat-label">Avg model confidence</span><div class="stat-icon"><i class="fa-solid fa-chart-pie"></i></div></div><div class="stat-value" id="d-conf">–</div></div>
+      <div class="glass stat-card reveal"><div class="stat-top"><span class="stat-label">Awaiting human review</span><div class="stat-icon"><i class="fa-solid fa-user-check"></i></div></div><div class="stat-value" id="d-pending">0</div></div>
+      <div class="glass stat-card reveal"><div class="stat-top"><span class="stat-label">Human overrides</span><div class="stat-icon"><i class="fa-solid fa-pen-to-square"></i></div></div><div class="stat-value" id="d-overrides">0</div></div>
     </div>
     <div class="grid grid-2 section-block" style="margin-top:28px">
       <div class="glass chart-card reveal">
@@ -539,22 +586,47 @@ tbody tr:last-child td{border-bottom:none}
     <div class="section-head">
       <span class="kicker">Case records</span>
       <h2>Investigation history</h2>
-      <p>Saved analyses are kept in this browser only, under the local storage key sera_history. Audio itself is never stored.</p>
+      <p>Saved analyses are stored in the local SQLite database on this server. Audio is never stored. Each row shows the officer's current urgency after human review; open a case to confirm or override it and record a note.</p>
     </div>
     <div class="glass card">
       <div class="history-toolbar">
         <span class="history-count" id="history-count">0 records</span>
-        <button class="btn btn-ghost btn-sm" id="clear-history"><i class="fa-solid fa-clock-rotate-left"></i> Clear history</button>
+        <button class="btn btn-ghost btn-sm" id="refresh-history" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
       </div>
       <div id="history-wrap" class="table-wrap" hidden>
         <table>
-          <thead><tr><th>Case ID</th><th>Date and time</th><th>Source</th><th>Dominant emotion</th><th>Urgency</th><th>Confidence</th><th>Action</th><th>Report</th></tr></thead>
+          <thead><tr><th>Case ID</th><th>Date and time</th><th>Source</th><th>Dominant emotion</th><th>Urgency</th><th>Confidence</th><th>Review</th><th>Report</th></tr></thead>
           <tbody id="history-body"></tbody>
         </table>
       </div>
       <div id="history-empty" class="empty-state" hidden>
         <i class="fa-solid fa-clock-rotate-left"></i>
-        <p>No analyses recorded yet.</p>
+        <p>No analyses recorded yet. Analyse a call and select "Save to history".</p>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="audit" class="page" data-page="audit">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">Accountability</span>
+      <h2>Audit log</h2>
+      <p>Account events, consent acknowledgements, analyses saved, and human confirmation or override decisions. Visible to supervisors and admins only. Audio is never recorded in the log.</p>
+    </div>
+    <div class="glass card">
+      <div class="history-toolbar">
+        <span class="history-count" id="audit-count">0 events</span>
+        <button class="btn btn-ghost btn-sm" id="refresh-audit" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+      </div>
+      <div id="audit-wrap" class="table-wrap" hidden>
+        <table>
+          <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Case</th><th>Detail</th></tr></thead>
+          <tbody id="audit-body"></tbody>
+        </table>
+      </div>
+      <div id="audit-empty" class="empty-state" hidden>
+        <i class="fa-solid fa-shield-halved"></i>
+        <p>No audit events yet.</p>
       </div>
     </div>
   </div>
@@ -577,7 +649,7 @@ tbody tr:last-child td{border-bottom:none}
       </article>
       <article class="glass about-card">
         <h3>Our AI architecture</h3>
-        <p>Audio is decoded on the server and split into 4-second windows. Each window is scored by the emotion2vec+ base model (run locally through FunASR), which outputs nine classes including fearful. An urgency layer turns fear, anger and sadness into a 0-100 score that must be sustained over several windows, then maps it to High, Medium or Low with a plain explanation. Uploaded audio is deleted after processing. Weights and thresholds are set in config.py and have not been tuned on real call data.</p>
+        <p>Audio is decoded on the server and split into 4-second windows. Each window is scored by the emotion2vec+ base model (run locally through FunASR), which outputs nine classes including fearful. An urgency layer turns fear, anger and sadness into a 0-100 score that must be sustained over several windows, then maps it to High, Medium or Low with a plain explanation. Uploaded audio is deleted after processing. Officers sign in with hashed passwords; case metadata and human confirm/override decisions are kept in a local SQLite database, and sign-ins, consent acknowledgements, analyses and reviews are written to an audit log. Audio is never stored in the database. Weights and thresholds are set in config.py and have not been tuned on real call data.</p>
       </article>
       <article class="glass about-card">
         <h3>Benefits and limitations</h3>
@@ -614,8 +686,7 @@ tbody tr:last-child td{border-bottom:none}
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const HISTORY_KEY = 'sera_history';
-const PAGES = ['home', 'dashboard', 'analyse', 'history', 'about'];
+const PAGES = ['home', 'dashboard', 'analyse', 'history', 'audit', 'about'];
 const KEYS = ['ang', 'fea', 'sad', 'dis', 'sur', 'hap', 'neu'];
 const EMO = {
   ang: { label: 'Angry', cls: 'emo-ang' },
@@ -642,24 +713,110 @@ const fmtTime = s => { const t = Math.max(0, Math.floor(s || 0)); return String(
 const fmtSize = b => b < 1048576 ? (b/1024).toFixed(1)+' KB' : (b/1048576).toFixed(2)+' MB';
 const fmtDate = iso => new Date(iso).toLocaleString('en-GB', {day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'});
 let toastTimer;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 2800); }
-function showError(sel, msg) { const box = $(sel); box.querySelector('span').textContent = msg; box.hidden = false; }
-function hideError(sel) { $(sel).hidden = true; }
-function loadHistory() { try { const v = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch(e) { return []; } }
-function storeHistory(list) { try { localStorage.setItem(HISTORY_KEY, JSON.stringify(list)); } catch(e) { toast('Could not write to local storage.'); } }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200); }
+function showError(sel, msg) { const box = $(sel); if (!box) return; box.querySelector('span').textContent = msg; box.hidden = false; }
+function hideError(sel) { const box = $(sel); if (box) box.hidden = true; }
+
+/* ---------- Auth + API wrapper ---------- */
+let currentUser = null, csrfToken = null, liveConsentAt = null;
+let dashboardData = null, historyCases = [], auditEvents = [], currentReportCase = null;
+class ApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
+async function api(url, opts = {}) {
+  const method = opts.method || 'GET';
+  const headers = Object.assign({ Accept: 'application/json' }, opts.headers || {});
+  const options = { method, headers, credentials: 'same-origin' };
+  if (opts.json !== undefined) { options.body = JSON.stringify(opts.json); headers['Content-Type'] = 'application/json'; }
+  if (method !== 'GET' && csrfToken) headers['X-CSRF-Token'] = csrfToken;
+  let res;
+  try { res = await fetch(url, options); }
+  catch (e) { throw new ApiError('Could not reach the server. Is backend/app.py running?', 0); }
+  let data = null;
+  try { data = await res.json(); } catch (e) { data = null; }
+  if (!res.ok) {
+    if (res.status === 401 && url !== '/api/login') showLogin();
+    throw new ApiError((data && data.error) || ('Request failed (HTTP ' + res.status + ').'), res.status);
+  }
+  return data;
+}
+function canAudit() { return !!currentUser && (currentUser.role === 'supervisor' || currentUser.role === 'admin'); }
+
+function showLogin(message) {
+  currentUser = null; csrfToken = null; dashboardData = null; historyCases = [];
+  currentReportCase = null; currentAnalysis = null; analysing = false;
+  if (window.SERA_stopRecording) { try { window.SERA_stopRecording(); } catch (e) {} }
+  closeModal();
+  document.body.classList.add('auth-locked');
+  const gate = $('#login-gate');
+  gate.classList.add('open'); gate.setAttribute('aria-hidden', 'false');
+  const navUser = $('#nav-user'); if (navUser) navUser.hidden = true;
+  if (message) showError('#login-error', message); else hideError('#login-error');
+  const pass = $('#login-pass'); if (pass) pass.value = '';
+  setTimeout(() => { const u = $('#login-user'); if (u && !u.value) u.focus(); else if (pass) pass.focus(); }, 60);
+}
+
+function enterApp() {
+  const gate = $('#login-gate');
+  gate.classList.remove('open'); gate.setAttribute('aria-hidden', 'true');
+  document.body.classList.remove('auth-locked');
+  hideError('#login-error');
+  $('#nav-user').hidden = false;
+  $('#nav-user-name').textContent = currentUser.display_name || currentUser.username;
+  $('#nav-user-role').textContent = currentUser.role;
+  $('#nav-audit-item').hidden = !canAudit();
+  initDashboardCharts();
+  route();
+}
+
+$('#login-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  hideError('#login-error');
+  const username = $('#login-user').value.trim();
+  const password = $('#login-pass').value;
+  if (!username || !password) { showError('#login-error', 'Enter your username and password.'); return; }
+  const btn = $('#login-btn'); const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Signing in…';
+  try {
+    const data = await api('/api/login', { method: 'POST', json: { username, password } });
+    currentUser = data.user; csrfToken = data.csrf;
+    $('#login-pass').value = '';
+    enterApp();
+    api('/api/me').then(me => { liveConsentAt = me.liveConsentAt || null; }).catch(() => {});
+    toast('Signed in as ' + (currentUser.display_name || currentUser.username) + '.');
+  } catch (err) {
+    if (err.status !== 401) showError('#login-error', err.message);
+    else showError('#login-error', err.message || 'Invalid username or password.');
+    $('#login-pass').select();
+  } finally {
+    btn.disabled = false; btn.innerHTML = old;
+  }
+});
+
+$('#logout-btn').addEventListener('click', async () => {
+  try { await api('/api/logout', { method: 'POST' }); } catch (e) { /* ignore */ }
+  location.hash = '#home';
+  location.reload();
+});
+
+/* ---------- Navigation ---------- */
 const burger = $('#hamburger');
 const links = $('#nav-links');
 function closeMenu() { links.classList.remove('open'); burger.classList.remove('open'); burger.setAttribute('aria-expanded','false'); }
 burger.addEventListener('click', () => { const open = !links.classList.contains('open'); links.classList.toggle('open', open); burger.classList.toggle('open', open); burger.setAttribute('aria-expanded', String(open)); });
 function showPage(name) {
+  if (!currentUser) return;
+  if (name === 'audit' && !canAudit()) name = 'home';
   closeMenu();
   $$('.page').forEach(p => p.classList.toggle('is-visible', p.dataset.page === name));
   $$('.nav-links a').forEach(a => { const on = a.dataset.pageLink === name; a.classList.toggle('active', on); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
   window.scrollTo(0, 0);
-  if (name === 'dashboard') { updateDashboard(); Object.values(charts).forEach(c => c && c.resize()); }
-  if (name === 'history') renderHistory();
+  if (name === 'dashboard') {
+    loadDashboard().then(() => { if (charts.emotion) charts.emotion.resize(); if (charts.daily) charts.daily.resize(); });
+  }
+  if (name === 'history') loadHistory();
+  if (name === 'audit') loadAudit();
 }
 function route() {
+  if (!currentUser) return;
   const h = (location.hash || '#home').slice(1);
   if (h === 'features') { showPage('home'); requestAnimationFrame(() => { const el = $('#features'); if(el) el.scrollIntoView({behavior: reduceMotion?'auto':'smooth'}); }); return; }
   showPage(PAGES.includes(h) ? h : 'home');
@@ -673,46 +830,62 @@ $$('.reveal').forEach(el => io.observe(el));
   const hw = $('#hero-wave'); if(!hw) return;
   for(let i=0;i<48;i++) { const s=document.createElement('span'); s.style.animationDelay=(i*0.05).toFixed(2)+'s'; s.style.animationDuration=(1.1+Math.random()*0.8).toFixed(2)+'s'; hw.appendChild(s); }
 })();
+
+/* ---------- Dashboard (server SQLite aggregates) ---------- */
 const charts = {};
+let chartsReady = false;
 const EMO_COLORS = {ang:'#FF3030',fea:'#B51224',sad:'#7A0A18',dis:'#5A0A14',sur:'#FFB4AB',hap:'#FF8A80',neu:'#CCCCCC',oth:'#8A8A8A',unk:'#6B6B6B',unc:'#6B6B6B'};
-/* Dashboard numbers, charts and table are computed from saved history. */
+async function loadDashboard() {
+  if (!currentUser) return;
+  try { dashboardData = await api('/api/dashboard'); }
+  catch (e) { if (e.status !== 401) toast(e.message); return; }
+  updateDashboard();
+}
 function updateDashboard() {
-  const list = loadHistory();
-  const now = new Date();
-  const sameDay = (a, b) => a.getFullYear()===b.getFullYear() && a.getMonth()===b.getMonth() && a.getDate()===b.getDate();
-  $('#d-total').textContent = list.length;
-  $('#d-high').textContent = list.filter(a => a.urgency === 'High').length;
-  $('#d-today').textContent = list.filter(a => sameDay(new Date(a.createdAt), now)).length;
-  const confs = list.map(a => a.confidence).filter(c => typeof c === 'number');
-  $('#d-conf').textContent = confs.length ? Math.round(confs.reduce((s, c) => s + c, 0) / confs.length) + '%' : '\u2013';
-  const counts = {};
-  list.forEach(a => { const k = EMO[a.dominant] ? a.dominant : 'unc'; counts[k] = (counts[k] || 0) + 1; });
-  const keys = Object.keys(counts);
-  $('#empty-emotion').hidden = list.length > 0; $('.chart-box:has(#chart-emotion)').hidden = list.length === 0;
-  $('#empty-daily').hidden = list.length > 0; $('.chart-box:has(#chart-daily)').hidden = list.length === 0;
-  $('#empty-recent').hidden = list.length > 0; $('#recent-body').closest('.table-wrap').hidden = list.length === 0;
+  const d = dashboardData; if (!d) return;
+  const total = d.total || 0;
+  $('#d-total').textContent = total;
+  $('#d-high').textContent = d.high || 0;
+  $('#d-today').textContent = d.today || 0;
+  $('#d-conf').textContent = d.avgConfidence != null ? d.avgConfidence + '%' : '\u2013';
+  $('#d-pending').textContent = d.pendingReview || 0;
+  $('#d-overrides').textContent = d.overrides || 0;
+  const dist = d.emotionDistribution || {};
+  const keys = Object.keys(dist);
+  $('#empty-emotion').hidden = total > 0; $('#chart-emotion').closest('.chart-box').hidden = total === 0;
+  $('#empty-daily').hidden = total > 0; $('#chart-daily').closest('.chart-box').hidden = total === 0;
+  $('#empty-recent').hidden = total > 0; $('#recent-body').closest('.table-wrap').hidden = total === 0;
   if (charts.emotion) {
-    charts.emotion.data.labels = keys.map(k => EMO[k].label);
-    charts.emotion.data.datasets[0].data = keys.map(k => counts[k]);
-    charts.emotion.data.datasets[0].backgroundColor = keys.map(k => EMO_COLORS[k]);
+    charts.emotion.data.labels = keys.map(k => EMO[k] ? EMO[k].label : k);
+    charts.emotion.data.datasets[0].data = keys.map(k => dist[k]);
+    charts.emotion.data.datasets[0].backgroundColor = keys.map(k => EMO_COLORS[k] || '#6B6B6B');
     charts.emotion.update();
   }
   if (charts.daily) {
-    const labels = [], data = [];
-    for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); labels.push(d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'})); data.push(list.filter(a => sameDay(new Date(a.createdAt), d)).length); }
-    charts.daily.data.labels = labels; charts.daily.data.datasets[0].data = data; charts.daily.update();
+    const daily = d.daily || [];
+    charts.daily.data.labels = daily.map(row => new Date(row.date + 'T00:00:00').toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}));
+    charts.daily.data.datasets[0].data = daily.map(row => row.count);
+    charts.daily.update();
   }
-  $('#recent-body').innerHTML = list.slice(0, 5).map(a => { const e = EMO[a.dominant] || EMO.unc, u = URG[a.urgency] || URG.Low;
-    return `<tr><td class="mono">${esc(a.caseId)}</td><td class="mono">${esc(fmtDate(a.createdAt))}</td><td class="mono">${fmtTime(a.duration)}</td><td><span class="badge ${e.cls}">${esc(a.dominantLabel || e.label)}</span></td><td><span class="badge ${u.cls}">${u.icon} ${esc(a.urgency)}</span></td><td class="mono">${a.urgencyScore != null ? a.urgencyScore : '\u2013'}</td></tr>`; }).join('');
+  $('#recent-body').innerHTML = (d.recent || []).map(a => {
+    const e = EMO[a.dominant] || EMO.unc;
+    const eff = a.effectiveUrgency || a.urgency || 'Low';
+    const u = URG[eff] || URG.Low;
+    const note = (a.latestReview && eff !== a.urgency) ? ` title="Model urgency: ${esc(a.urgency)}; overridden by ${esc(((a.latestReview.user||{}).username)||'officer')}"` : '';
+    return `<tr><td class="mono">${esc(a.caseId)}</td><td class="mono">${esc(fmtDate(a.createdAt))}</td><td class="mono">${fmtTime(a.duration)}</td><td><span class="badge ${e.cls}">${esc(a.dominantLabel || e.label)}</span></td><td><span class="badge ${u.cls}"${note}>${u.icon} ${esc(eff)}</span></td><td class="mono">${a.urgencyScore != null ? a.urgencyScore : '\u2013'}</td></tr>`;
+  }).join('');
 }
 function initDashboardCharts() {
-  if(!window.Chart) return;
+  if (chartsReady || !window.Chart) return;
+  chartsReady = true;
   Chart.defaults.color='#CCCCCC'; Chart.defaults.font.family="'Inter', system-ui, sans-serif"; Chart.defaults.borderColor='rgba(255,48,48,0.12)';
   if(reduceMotion) Chart.defaults.animation = false;
   charts.emotion = new Chart($('#chart-emotion'), { type:'doughnut', data:{ labels:[], datasets:[{data:[],backgroundColor:[],borderColor:'#1A0808',borderWidth:3,hoverOffset:8}] }, options:{ maintainAspectRatio:false, cutout:'62%', plugins:{ legend:{position:'right',labels:{color:'#CCCCCC',padding:14,usePointStyle:true}}, tooltip:{callbacks:{label:c=>` ${c.label}: ${c.parsed} call(s)`}} } } });
   const days=[]; for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}));}
   charts.daily = new Chart($('#chart-daily'), { type:'bar', data:{ labels:days, datasets:[{label:'Calls analysed',data:[0,0,0,0,0,0,0],backgroundColor:'rgba(255,48,48,0.75)',hoverBackgroundColor:'#FF3030',borderColor:'#FF3030',borderWidth:1,borderRadius:6,maxBarThickness:42}] }, options:{ maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{display:false}}, y:{beginAtZero:true,grid:{color:'rgba(255,48,48,0.1)'},ticks:{precision:0}} } } });
 }
+
+/* ---------- Audio intake / live recording ---------- */
 let wsUpload=null, uploadURL=null;
 let recordedBlob=null, liveDurationSec=0;
 let uploadedFile=null;
@@ -720,8 +893,21 @@ let currentAnalysis=null, analysing=false, playbackURL=null, segAudio=null, segT
 $('#accept-mic').addEventListener('click', async () => {
   hideError('#mic-error');
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) { showError('#mic-error','This browser cannot capture microphone audio. Try Chrome, Edge or Firefox, or use Upload audio instead.'); return; }
-  try { const stream=await navigator.mediaDevices.getUserMedia({audio:true}); stream.getTracks().forEach(t=>t.stop()); }
-  catch(e) { const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError'); showError('#mic-error', denied ? 'Microphone access was denied. Allow microphone permission in your browser settings, then select Accept again.' : 'No microphone was found or it could not be opened. Check your device and try again.'); return; }
+  const btn = $('#accept-mic'); const old = btn.innerHTML;
+  btn.disabled = true;
+  try {
+    const stream=await navigator.mediaDevices.getUserMedia({audio:true}); stream.getTracks().forEach(t=>t.stop());
+  }
+  catch(e) { btn.disabled=false; btn.innerHTML=old; const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError'); showError('#mic-error', denied ? 'Microphone access was denied. Allow microphone permission in your browser settings, then select Accept again.' : 'No microphone was found or it could not be opened. Check your device and try again.'); return; }
+  try {
+    const data = await api('/api/consent', { method:'POST', json:{ context:'live_recording' } });
+    liveConsentAt = data.consentedAt || null;
+  } catch (err) {
+    btn.disabled=false; btn.innerHTML=old;
+    if (err.status !== 401) showError('#mic-error', 'Consent could not be recorded on the server: ' + err.message + ' Recording is disabled until consent is recorded.');
+    return;
+  }
+  btn.disabled=false; btn.innerHTML=old;
   $('#consent-box').hidden=true; $('#recorder-ui').hidden=false; $('#rec-status').textContent='Ready to record';
 });
 $('#btn-start').addEventListener('click',()=>{
@@ -765,9 +951,9 @@ $$('.tab').forEach(t=>t.addEventListener('click',()=>{
   $$('.tab').forEach(x=>{const on=x===t;x.setAttribute('aria-selected',String(on));x.tabIndex=on?0:-1;});
   $('#panel-live').hidden=t.dataset.tab!=='live'; $('#panel-upload').hidden=t.dataset.tab!=='upload';
 }));
+
 /* ---------- Backend analysis via /analyse ---------- */
 const wait = ms => new Promise(r => setTimeout(r, ms));
-
 function recordingFilename(blob) {
   const t = (blob && blob.type) || '';
   const ext = t.includes('wav') ? 'wav'
@@ -777,7 +963,6 @@ function recordingFilename(blob) {
     : 'webm';
   return 'recording.' + ext;
 }
-
 function validateResult(d) {
   const ok = d && typeof d === 'object'
     && EMO[d.dominant] && URG[d.urgency]
@@ -787,38 +972,35 @@ function validateResult(d) {
     && Array.isArray(d.timeline);
   if (!ok) throw new Error('The analysis server returned an unexpected response.');
 }
-
 async function analyseAudio(blob, filename, source, duration) {
   const form = new FormData();
   form.append('audio', blob, filename);
   form.append('source', source);
   form.append('duration', String(duration || 0));
-
   let response;
   try {
     response = await fetch(ANALYSE_URL, {
       method: 'POST',
       body: form,
-      headers: { Accept: 'application/json' }
+      credentials: 'same-origin',
+      headers: { Accept: 'application/json', 'X-CSRF-Token': csrfToken || '' }
     });
   } catch (e) {
     throw new Error('Could not reach the analysis server. Start the Flask backend and open this page through it.');
   }
-
   let payload = null;
   try { payload = await response.json(); } catch (e) { payload = null; }
   if (!response.ok) {
+    if (response.status === 401) showLogin('Your session has ended. Please sign in again.');
     throw new Error((payload && payload.error) || ('Analysis failed (HTTP ' + response.status + ').'));
   }
   validateResult(payload);
   return payload;
 }
-
 async function runAnalysis(source, duration, blob, filename) {
   if (analysing) return;
   if (!blob) { toast('No audio is ready to analyse.'); return; }
   analysing = true;
-
   const res = $('#results');
   const loader = $('#loading');
   res.hidden = true;
@@ -826,7 +1008,6 @@ async function runAnalysis(source, duration, blob, filename) {
   $('#analyse-live').disabled = true;
   $('#analyse-upload').disabled = true;
   loader.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'center' });
-
   let result;
   try {
     result = await analyseAudio(blob, filename, source, duration);
@@ -840,7 +1021,6 @@ async function runAnalysis(source, duration, blob, filename) {
     toast(err.message || 'Analysis failed. Please try again.');
     return;
   }
-
   loader.hidden = true;
   res.hidden = false;
   currentAnalysis = result;
@@ -897,41 +1077,221 @@ function renderResults(a){
   }
   const btn=$('#save-btn'); btn.disabled=false; btn.innerHTML='<i class="fa-solid fa-clock-rotate-left"></i> Save to history';
 }
-$('#save-btn').addEventListener('click',()=>{
+$('#save-btn').addEventListener('click', async () => {
   if(!currentAnalysis)return;
-  const list=loadHistory(); const {timeline:_t, ...slim}=currentAnalysis; list.unshift(slim); storeHistory(list); updateDashboard();
-  const b=$('#save-btn'); b.disabled=true; b.innerHTML='<i class="fa-solid fa-circle-info"></i> Saved to history';
-  toast('Analysis saved as '+currentAnalysis.caseId+'.');
+  const b=$('#save-btn');
+  if(b.disabled)return;
+  const old=b.innerHTML;
+  b.disabled=true; b.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Saving…';
+  const a=currentAnalysis;
+  const payload={
+    caseId:a.caseId, source:a.source, duration:a.duration, dominant:a.dominant,
+    dominantLabel:a.dominantLabel, topGuess:a.topGuess, confidence:a.confidence,
+    uncertain:a.uncertain, urgency:a.urgency, urgencyScore:a.urgencyScore,
+    urgencyExplanation:a.urgencyExplanation, action:a.action, basis:a.basis,
+    scores:a.scores, distress:a.distress, features:a.features, indicators:a.indicators,
+    model:a.model, windowsAnalysed:a.windowsAnalysed, windowsSkippedSilent:a.windowsSkippedSilent
+  };
+  try {
+    await api('/api/cases', { method:'POST', json: payload });
+    b.innerHTML='<i class="fa-solid fa-circle-info"></i> Saved to history';
+    toast('Analysis saved as '+a.caseId+'.');
+    if (dashboardData) loadDashboard();
+  } catch (err) {
+    if (err.status === 409) {
+      b.innerHTML='<i class="fa-solid fa-circle-info"></i> Saved to history';
+      toast(err.message);
+    } else {
+      b.disabled=false; b.innerHTML=old;
+      if (err.status !== 401) toast(err.message || 'Could not save the case.');
+    }
+  }
 });
+
+/* ---------- History (server SQLite) ---------- */
+async function loadHistory() {
+  if (!currentUser) return;
+  try { const data = await api('/api/cases?limit=500'); historyCases = data.cases || []; }
+  catch (e) { if (e.status !== 401) toast(e.message); return; }
+  renderHistory();
+}
 function renderHistory(){
-  const list=loadHistory();
-  $('#history-count').textContent=list.length+(list.length===1?' record':' records');
-  $('#history-empty').hidden=list.length>0; $('#history-wrap').hidden=list.length===0; $('#clear-history').disabled=list.length===0;
-  $('#history-body').innerHTML=list.map((a,i)=>{const e=EMO[a.dominant]||EMO.neu,u=URG[a.urgency]||URG.Low;
-    return `<tr><td class="mono">${esc(a.caseId)}</td><td class="mono">${esc(fmtDate(a.createdAt))}</td><td>${esc(a.source)}</td><td><span class="badge ${e.cls}">${esc(a.dominantLabel || e.label)}</span></td><td><span class="badge ${u.cls}">${u.icon} ${esc(a.urgency)}</span></td><td class="conf-value">${a.confidence}%</td><td>${esc(a.action)}</td><td><button class="btn btn-ghost btn-sm" data-view="${i}"><i class="fa-solid fa-circle-info"></i> View</button></td></tr>`;
+  const list=historyCases;
+  const reviewed=list.filter(a=>a.latestReview).length;
+  $('#history-count').textContent=list.length+(list.length===1?' record':' records')+(list.length?' · '+reviewed+' reviewed':'');
+  $('#history-empty').hidden=list.length>0; $('#history-wrap').hidden=list.length===0;
+  $('#history-body').innerHTML=list.map(a=>{
+    const e=EMO[a.dominant]||EMO.neu;
+    const eff=a.effectiveUrgency||a.urgency;
+    const u=URG[eff]||URG.Low;
+    const orig=a.urgency!==eff?` <span class="conf-value" title="Model urgency: ${esc(a.urgency)}">model: ${esc(a.urgency)}</span>`:'';
+    const rv=a.latestReview;
+    const rvCell=rv
+      ?`<span class="badge ${rv.decision==='override'?'urg-medium':'urg-low'}" title="${esc((rv.user&&(rv.user.displayName||rv.user.username))||'')}: ${esc(rv.note||'')}">${rv.decision==='override'?'Overridden':'Confirmed'}</span>`
+      :`<span class="badge emo-neu">Pending</span>`;
+    return `<tr><td class="mono">${esc(a.caseId)}</td><td class="mono">${esc(fmtDate(a.createdAt))}</td><td>${esc(a.source)}</td><td><span class="badge ${e.cls}">${esc(a.dominantLabel || e.label)}</span></td><td><span class="badge ${u.cls}">${u.icon} ${esc(eff)}</span>${orig}</td><td class="conf-value">${a.confidence}%</td><td>${rvCell}</td><td><button class="btn btn-ghost btn-sm" data-view="${esc(a.caseId)}"><i class="fa-solid fa-circle-info"></i> View</button></td></tr>`;
   }).join('');
 }
-$('#history-body').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)openReport(loadHistory()[+b.dataset.view]);});
-$('#clear-history').addEventListener('click',()=>{if(!loadHistory().length)return;if(!confirm('Clear all saved analyses from this browser? This cannot be undone.'))return;localStorage.removeItem(HISTORY_KEY);renderHistory();updateDashboard();toast('Investigation history cleared.');});
+$('#history-body').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)openReport(b.dataset.view);});
+$('#refresh-history').addEventListener('click',()=>loadHistory());
+
+/* ---------- Report modal + human review ---------- */
 const modal=$('#report-modal');
 function openModal(){modal.classList.add('open');modal.setAttribute('aria-hidden','false');}
 function closeModal(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');}
-function openReport(a){
-  if(!a)return;
-  const e=EMO[a.dominant]||EMO.neu,u=URG[a.urgency]||URG.Low;
-  $('#report-body').innerHTML=`<div class="modal-head"><h3 class="mono" id="report-title" style="font-size:1.15rem">${esc(a.caseId)}</h3><button class="icon-btn" data-close aria-label="Close report"><i class="fa-solid fa-xmark"></i></button></div><dl class="report-meta"><div><dt>Date and time</dt><dd>${esc(fmtDate(a.createdAt))}</dd></div><div><dt>Source</dt><dd>${esc(a.source)}</dd></div><div><dt>Duration</dt><dd class="mono">${fmtTime(a.duration)}</dd></div><div><dt>Dominant emotion</dt><dd><span class="badge ${e.cls}">${esc(a.dominantLabel || e.label)}</span> <span class="conf-value">${a.confidence}%</span></dd></div><div><dt>Urgency</dt><dd><span class="badge ${u.cls}">${u.icon} ${esc(a.urgency)}</span></dd></div><div><dt>Action</dt><dd>${esc(a.action)}</dd></div></dl><h4>Confidence by emotion</h4>${KEYS.map(k=>`<div class="conf-row"><div class="conf-label">${EMO[k].label}<span class="conf-code">${k}</span></div><div class="conf-track"><div class="conf-fill${k==='neu'?' neu':''}" style="width:${(a.scores&&a.scores[k])||0}%"></div></div><div class="conf-value">${(a.scores&&a.scores[k])||0}%</div></div>`).join('')}<h4>Distress indicators (indicative only)</h4><ul class="indicator-list">${a.indicators.map(t=>`<li><i class="fa-solid fa-circle-info"></i><span>${esc(t)}</span></li>`).join('')}</ul><p class="indicator-note">Indicative output from the emotion2vec+ model. Predictions must not be used as evidence. Accuracy on Hindi, Marathi, Indian accents and phone-quality audio has not been validated.</p>`;
-  openModal(); $('#report-body [data-close]').focus();
+async function openReport(caseId){
+  if(!caseId)return;
+  let data;
+  try { data = await api('/api/cases/' + encodeURIComponent(caseId)); }
+  catch(e){ if(e.status!==401) toast(e.message); return; }
+  currentReportCase = data.case;
+  renderReport(currentReportCase);
+  openModal();
+  const btn = $('#report-body [data-close]'); if (btn) btn.focus();
 }
+function reviewItem(r){
+  const from = URG[r.urgencyFrom], to = URG[r.urgencyTo];
+  const changed = r.urgencyFrom !== r.urgencyTo;
+  return `<div class="review-item"><div class="review-meta"><strong>${esc((r.user&&(r.user.displayName||r.user.username))||'officer')}</strong> · ${esc(fmtDate(r.createdAt))} · ${r.decision==='override'?'Override':'Confirm'}</div><div>${from?`<span class="badge ${from.cls}">${from.icon} ${esc(r.urgencyFrom)}</span>`:esc(r.urgencyFrom)}${changed?' → ':''}${changed&&to?`<span class="badge ${to.cls}">${to.icon} ${esc(r.urgencyTo)}</span>`:''}</div>${r.note?`<div style="margin-top:6px">${esc(r.note)}</div>`:''}</div>`;
+}
+function renderReport(a){
+  if(!a)return;
+  const e=EMO[a.dominant]||EMO.neu;
+  const origU=URG[a.urgency]||URG.Low;
+  const eff=a.effectiveUrgency||a.urgency;
+  const effU=URG[eff]||URG.Low;
+  const createdBy=(a.createdBy&&(a.createdBy.displayName||a.createdBy.username))||'—';
+  const reviews=a.reviews||[];
+  const reviewsHtml=reviews.length?reviews.map(reviewItem).join(''):'<p class="indicator-note" style="margin-top:0">No human review recorded yet.</p>';
+  const overrideOptions=['Low','Medium','High'].map(l=>`<option value="${l}"${l!==eff?'':' disabled'}>${l}</option>`).join('');
+  const firstDifferent=['Low','Medium','High'].find(l=>l!==eff)||'Low';
+  $('#report-body').innerHTML=`<div class="modal-head"><h3 class="mono" id="report-title" style="font-size:1.15rem">${esc(a.caseId)}</h3><button class="icon-btn" data-close aria-label="Close report"><i class="fa-solid fa-xmark"></i></button></div>
+  <dl class="report-meta">
+    <div><dt>Date and time</dt><dd>${esc(fmtDate(a.createdAt))}</dd></div>
+    <div><dt>Saved by</dt><dd>${esc(createdBy)}</dd></div>
+    <div><dt>Source</dt><dd>${esc(a.source)}</dd></div>
+    <div><dt>Duration</dt><dd class="mono">${fmtTime(a.duration)}</dd></div>
+    <div><dt>Dominant emotion</dt><dd><span class="badge ${e.cls}">${esc(a.dominantLabel || e.label)}</span> <span class="conf-value">${a.confidence}%</span></dd></div>
+    <div><dt>Model urgency</dt><dd><span class="badge ${origU.cls}">${origU.icon} ${esc(a.urgency)}</span> <span class="conf-value">score ${a.urgencyScore}</span></dd></div>
+    <div><dt>Current effective urgency</dt><dd><span class="badge ${effU.cls}">${effU.icon} ${esc(eff)}</span>${eff!==a.urgency?' <span class="conf-value">(human override)</span>':''}</dd></div>
+    <div><dt>Recommended action</dt><dd>${esc(a.action)}</dd></div>
+  </dl>
+  ${a.urgencyExplanation?`<p class="indicator-note" style="font-style:normal;color:var(--white);margin-bottom:18px">${esc(a.urgencyExplanation)}</p>`:''}
+  <h4>Confidence by emotion</h4>${KEYS.map(k=>`<div class="conf-row"><div class="conf-label">${EMO[k].label}<span class="conf-code">${k}</span></div><div class="conf-track"><div class="conf-fill${k==='neu'?' neu':''}" style="width:${(a.scores&&a.scores[k])||0}%"></div></div><div class="conf-value">${(a.scores&&a.scores[k])||0}%</div></div>`).join('')}
+  <h4>Distress indicators (indicative only)</h4><ul class="indicator-list">${(a.indicators||[]).map(t=>`<li><i class="fa-solid fa-circle-info"></i><span>${esc(t)}</span></li>`).join('')}</ul>
+  <h4>Human review</h4>
+  <div class="review-box">
+    <p class="indicator-note" style="margin-top:0;margin-bottom:14px">Model output is advisory. Confirm the current urgency or override it; a short note is required and every decision is written to the audit log.</p>
+    <div id="report-reviews">${reviewsHtml}</div>
+    <form id="review-form" novalidate style="margin-top:16px">
+      <div class="alert" id="review-error" role="alert" hidden style="margin:0 0 16px"><i class="fa-solid fa-circle-info"></i><span></span></div>
+      <div class="review-grid">
+        <div class="field"><label for="review-decision">Decision</label><select id="review-decision"><option value="confirm">Confirm current urgency (${esc(eff)})</option><option value="override">Override urgency</option></select></div>
+        <div class="field"><label for="review-urgency">New urgency (override only)</label><select id="review-urgency" disabled>${overrideOptions}</select></div>
+      </div>
+      <div class="field"><label for="review-note">Reason / note (required)</label><textarea id="review-note" maxlength="1000" placeholder="Briefly explain why you confirmed or changed the urgency."></textarea></div>
+      <button class="btn btn-primary" id="review-submit" type="submit"><i class="fa-solid fa-user-check"></i> Save review</button>
+    </form>
+  </div>
+  <p class="indicator-note">Indicative output from the emotion2vec+ model. Predictions must not be used as evidence. Accuracy on Hindi, Marathi, Indian accents and phone-quality audio has not been validated.</p>`;
+  const urgencySel = $('#review-urgency'); if (urgencySel) urgencySel.value = firstDifferent;
+}
+function syncReviewControls(){
+  const decision=$('#review-decision'), urgency=$('#review-urgency');
+  if(!decision||!urgency)return;
+  const override=decision.value==='override';
+  urgency.disabled=!override;
+  if(override && currentReportCase){
+    const eff=currentReportCase.effectiveUrgency||currentReportCase.urgency;
+    if(urgency.value===eff){
+      const alt=Array.from(urgency.options).find(o=>o.value!==eff);
+      if(alt) urgency.value=alt.value;
+    }
+  }
+}
+modal.addEventListener('change',e=>{ if(e.target.id==='review-decision') syncReviewControls(); });
+async function submitReview(){
+  if(!currentReportCase)return;
+  hideError('#review-error');
+  const decision=$('#review-decision').value;
+  const urgency=$('#review-urgency').value;
+  const note=$('#review-note').value.trim();
+  const eff=currentReportCase.effectiveUrgency||currentReportCase.urgency;
+  if(decision==='override' && urgency===eff){ showError('#review-error','Choose a different urgency level to override.'); return; }
+  if(!note){ showError('#review-error','Please add a short note for the review record.'); return; }
+  const btn=$('#review-submit'); const old=btn.innerHTML;
+  btn.disabled=true; btn.innerHTML='<i class="fa-solid fa-spinner fa-spin"></i> Saving review…';
+  try {
+    const data=await api('/api/cases/'+encodeURIComponent(currentReportCase.caseId)+'/review',{method:'POST',json:{decision,urgency,note}});
+    currentReportCase=data.case;
+    renderReport(currentReportCase);
+    toast(decision==='override'?'Urgency overridden and logged.':'Urgency confirmed and logged.');
+    loadHistory();
+    if(dashboardData) loadDashboard();
+  } catch(err) {
+    if(err.status!==401){
+      showError('#review-error', err.message || 'Could not save the review.');
+      const b=$('#review-submit'); if(b){b.disabled=false;b.innerHTML=old;}
+    }
+  }
+}
+modal.addEventListener('submit',e=>{ if(e.target.id==='review-form'){ e.preventDefault(); submitReview(); } });
 modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('[data-close]'))closeModal();});
-// Page link clicks
+
+/* ---------- Audit log (supervisor / admin) ---------- */
+const AUDIT_LABELS = {
+  login: 'Signed in', login_failed: 'Failed sign-in', logout: 'Signed out',
+  consent_given: 'Consent acknowledged', analysis_run: 'Audio analysed',
+  case_saved: 'Case saved', review_confirm: 'Urgency confirmed',
+  review_override: 'Urgency overridden', user_created: 'User created',
+  password_changed: 'Password changed'
+};
+function auditDetail(ev){
+  const d=ev.detail||{};
+  if(ev.action==='review_override'||ev.action==='review_confirm'){
+    const note = d.note ? ` — “${d.note}”` : '';
+    return (d.from||'') + (d.from!==d.to ? ' → ' + (d.to||'') : '') + note;
+  }
+  if(ev.action==='consent_given') return 'Context: ' + (d.context||'');
+  if(ev.action==='analysis_run') return `${d.source||''} · ${d.duration != null ? d.duration + 's' : ''} · urgency ${d.urgency||'–'} · ${d.windowsAnalysed != null ? d.windowsAnalysed + ' window(s)' : ''}`;
+  if(ev.action==='case_saved') return `${d.source||''} · urgency ${d.urgency||'–'} (score ${d.urgencyScore != null ? d.urgencyScore : '–'})`;
+  if(ev.action==='login_failed') return 'username: ' + (d.username||'');
+  if(ev.action==='user_created') return `username: ${d.username||''} · role ${d.role||''}`;
+  return Object.keys(d).length ? JSON.stringify(d) : '';
+}
+async function loadAudit(){
+  if(!canAudit()) return;
+  try { const data = await api('/api/audit?limit=200'); auditEvents = data.events || []; }
+  catch(e){ if(e.status!==401) toast(e.message); return; }
+  $('#audit-count').textContent = auditEvents.length + (auditEvents.length===1?' event':' events');
+  $('#audit-empty').hidden = auditEvents.length>0; $('#audit-wrap').hidden = auditEvents.length===0;
+  $('#audit-body').innerHTML = auditEvents.map(ev=>`<tr><td class="mono">${esc(fmtDate(ev.ts))}</td><td>${esc(ev.username||'—')}</td><td>${esc(AUDIT_LABELS[ev.action]||ev.action)}</td><td class="mono">${esc(ev.caseId||'—')}</td><td style="white-space:normal;min-width:240px">${esc(auditDetail(ev))}</td></tr>`).join('');
+}
+$('#refresh-audit').addEventListener('click',()=>loadAudit());
+
+/* ---------- Page link clicks + boot ---------- */
 document.addEventListener('click', e => {
   const a = e.target.closest('[data-page-link]');
   if (a) { e.preventDefault(); location.hash = '#' + a.dataset.pageLink; }
 });
-initDashboardCharts();
-updateDashboard();
-renderHistory();
-route();
+
+async function boot() {
+  try {
+    const me = await api('/api/me');
+    currentUser = me.user; csrfToken = me.csrf; liveConsentAt = me.liveConsentAt || null;
+    enterApp();
+  } catch (e) {
+    if (e.status === 401) {
+      document.body.classList.add('auth-locked');
+      const gate = $('#login-gate'); gate.classList.add('open'); gate.setAttribute('aria-hidden','false');
+      hideError('#login-error');
+      setTimeout(() => { const u = $('#login-user'); if (u) u.focus(); }, 60);
+    } else {
+      showLogin(e.message || 'Could not reach the server. Is backend/app.py running?');
+    }
+  }
+}
+boot();
 })();
 </script>
 <script src="static/live.js"></script>

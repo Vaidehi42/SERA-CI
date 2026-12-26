@@ -63,7 +63,7 @@
         sendTimer = setInterval(sendWindow, HOP_S * 1000);
       }
     });
-    socket.on('connect_error', () => setLiveStatus('Cannot reach the analysis server. Is backend/app.py running?'));
+    socket.on('connect_error', () => setLiveStatus('Live analysis unavailable. Check that the server is running and you are signed in.'));
     socket.on('disconnect', () => { if (running) setLiveStatus('Live analysis disconnected; recording continues.'); });
     socket.on('window_result', onResult);
     socket.on('window_error', (e) => setLiveStatus('Window error: ' + e.error));
@@ -397,4 +397,6 @@
   if (bp) bp.addEventListener('click', togglePause);
   if (bx) bx.addEventListener('click', () => stop(false));
   window.addEventListener('beforeunload', () => stop(true));
+  /* Used by the page when a session expires or the user signs out. */
+  window.SERA_stopRecording = () => stop(true);
 })();

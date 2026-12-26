@@ -4,7 +4,7 @@ Sends a synthetic 6-second 'voice-like' tone to /analyse and checks the response
 A tone is NOT real speech, so the emotion label itself means nothing here; this only
 proves ffmpeg decoding, windowing, the model call and the JSON contract work.
 
-    python smoke_test.py
+    python tests/smoke_test.py
 """
 import io
 import json

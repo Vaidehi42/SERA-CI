@@ -4,8 +4,9 @@ Urgency scoring (0-100). Pure Python, no model needed, so it is unit-testable.
 How it works
 1. Per window: risk = 100 * sum(weight[emotion] * probability[emotion]).
 2. Sustained: for each window, take the MEDIAN risk of the last SUSTAIN_WINDOWS
-   windows. One noisy window therefore cannot raise an alert.
-3. Level: High / Medium / Low from the thresholds in config.py.
+   windows ending at that window (causal: never uses future windows).
+3. Level: High / Medium / Low from the thresholds in config.py. Until
+   SUSTAIN_WINDOWS windows exist, a High level is capped at SHORT_CLIP_MAX_LEVEL.
 All weights and thresholds are in config.py. They are NOT tuned on real call data.
 """
 import statistics
@@ -28,14 +29,21 @@ def level_for(score):
 
 
 def sustained_series(risks):
-    """Median of the last SUSTAIN_WINDOWS risks for each position (shorter at the start)."""
+    """Causal rolling median of the last SUSTAIN_WINDOWS risks for each position."""
     out = []
     n = config.SUSTAIN_WINDOWS
     for i in range(len(risks)):
-        # The first positions use the first n windows, so one early spike cannot stand alone.
-        chunk = risks[max(0, i - n + 1): max(i + 1, n)]
+        chunk = risks[max(0, i - n + 1): i + 1]
         out.append(statistics.median(chunk))
     return out
+
+
+def capped_level(score, windows_observed):
+    """Urgency level for a sustained score, capped until enough windows confirm it."""
+    level = level_for(score)
+    if windows_observed < config.SUSTAIN_WINDOWS and LEVELS.index(level) > LEVELS.index(config.SHORT_CLIP_MAX_LEVEL):
+        return config.SHORT_CLIP_MAX_LEVEL
+    return level
 
 
 def _top_contributors(window_probs_list):
@@ -64,17 +72,17 @@ def assess(window_probs_list):
 
     risks = [window_risk(p) for p in window_probs_list]
     sustained = sustained_series(risks)
-    peak_idx = max(range(len(sustained)), key=lambda i: sustained[i])
+    n = config.SUSTAIN_WINDOWS
+    # Once n windows exist, score from confirmed (non-warm-up) positions only, so a
+    # single spike in the first windows cannot set the call's level.
+    candidates = range(n - 1, len(sustained)) if len(risks) >= n else range(len(sustained))
+    peak_idx = max(candidates, key=lambda i: sustained[i])
     score = round(sustained[peak_idx])
-    level = level_for(score)
+    level = capped_level(score, peak_idx + 1)
 
-    capped = False
-    if len(risks) < config.SUSTAIN_WINDOWS and LEVELS.index(level) > LEVELS.index(config.SHORT_CLIP_MAX_LEVEL):
-        level = config.SHORT_CLIP_MAX_LEVEL
-        capped = True
-
-    lo = max(0, peak_idx - config.SUSTAIN_WINDOWS + 1)
-    contrib = _top_contributors(window_probs_list[lo: max(peak_idx + 1, config.SUSTAIN_WINDOWS)])
+    capped = level != level_for(score)
+    lo = max(0, peak_idx - n + 1)
+    contrib = _top_contributors(window_probs_list[lo: peak_idx + 1])
     if contrib:
         names = ", ".join("%s (~%d%%)" % (k, v) for k, v in contrib[:3])
         driver = "Signals of %s around the highest-scoring part of the audio." % names
@@ -85,7 +93,8 @@ def assess(window_probs_list):
         why = ("Very short audio (%d window%s), so a sustained pattern cannot be confirmed. Level limited to %s."
                % (len(risks), "" if len(risks) == 1 else "s", config.SHORT_CLIP_MAX_LEVEL))
     elif level == "High":
-        why = "The score stayed high over at least %d consecutive windows (median), not a single moment." % config.SUSTAIN_WINDOWS
+        why = ("The rolling median over the last %d windows reached High, so this is not a single moment."
+               % n)
     elif level == "Medium":
         why = "A moderate fear/anger/sadness signal was present over several windows."
     else:

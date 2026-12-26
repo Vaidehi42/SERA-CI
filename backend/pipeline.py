@@ -76,7 +76,7 @@ def analyse_samples(model, samples, source="Uploaded"):
     for k, pos in enumerate(voiced_positions):
         sus = assessment["sustained"][k]
         timeline[pos]["sustained"] = sus
-        timeline[pos]["level"] = urgency.level_for(sus)
+        timeline[pos]["level"] = urgency.capped_level(sus, k + 1)
 
     if not voiced_probs:
         return _empty_result(source, duration, timeline, assessment)

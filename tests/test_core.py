@@ -2,18 +2,24 @@
 Unit tests for the parts that do NOT need the model or ffmpeg:
 label mapping, windowing, silence gating, WAV parsing, urgency scoring.
 
-Run:  python -m unittest test_core -v
-Model/ffmpeg end-to-end check:  python smoke_test.py  (needs the server running)
+Run from the project root:  python -m unittest discover -s tests -p "test_core.py" -v
+Model/ffmpeg end-to-end check:  python tests/smoke_test.py  (needs the server running)
 """
 import io
+import os
+import sys
 import unittest
 import wave
+from unittest import mock
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "backend"))
 
 import numpy as np
 
 import audio_utils
 import config
 import emotion_model
+import pipeline
 import urgency
 
 SR = config.SAMPLE_RATE
@@ -146,6 +152,46 @@ class Urgency(unittest.TestCase):
 
     def test_weights_all_come_from_config(self):
         self.assertAlmostEqual(urgency.window_risk(probs(fearful=1.0)), 100 * config.URGENCY_WEIGHTS["fearful"])
+
+    def test_sustained_series_is_causal(self):
+        risks = [90.0, 0.0, 0.0]
+        out = urgency.sustained_series(risks)
+        # First window must not depend on later windows.
+        self.assertEqual(out[0], 90.0)
+        self.assertEqual(out[1], 45.0)
+        self.assertEqual(out[2], 0.0)
+
+    def test_capped_level_helper(self):
+        self.assertEqual(urgency.capped_level(95, 1), config.SHORT_CLIP_MAX_LEVEL)
+        self.assertEqual(urgency.capped_level(95, 2), config.SHORT_CLIP_MAX_LEVEL)
+        self.assertEqual(urgency.capped_level(95, config.SUSTAIN_WINDOWS), "High")
+        self.assertEqual(urgency.capped_level(40, 1), "Medium")
+
+    def test_confirmed_high_requires_sustained_windows(self):
+        high = probs(fearful=0.9, neutral=0.1)
+        low = probs(neutral=1.0)
+        r = urgency.assess([high, low, low, high, low])
+        self.assertEqual(r["level"], "Low")
+
+    def test_pipeline_timeline_level_matches_short_clip_cap(self):
+        high = probs(fearful=0.9, neutral=0.1)
+        fake_features = {"pitchVariationSemitones": None, "speakingRateProxy": None,
+                         "pauseCount": None, "pauseRatio": None, "voicedSeconds": 0.0,
+                         "validated": False}
+        with mock.patch.object(pipeline, "analyse_window", return_value=(high, None)), \
+             mock.patch.object(audio_utils, "measure_features", return_value=fake_features):
+            one = pipeline.analyse_samples(mock.Mock(), np.zeros(config.SAMPLE_RATE * 3, dtype=np.float32))
+        self.assertEqual(one["urgency"], config.SHORT_CLIP_MAX_LEVEL)
+        self.assertEqual(one["timeline"][0]["level"], config.SHORT_CLIP_MAX_LEVEL)
+
+        with mock.patch.object(pipeline, "analyse_window", return_value=(high, None)), \
+             mock.patch.object(audio_utils, "measure_features", return_value=fake_features):
+            three = pipeline.analyse_samples(mock.Mock(), np.zeros(config.SAMPLE_RATE * 8, dtype=np.float32))
+        # 8 s audio => windows starting at 0, 2 and 4 s (4s, 4s, 4s)
+        self.assertEqual(len(three["timeline"]), config.SUSTAIN_WINDOWS)
+        self.assertEqual([w["level"] for w in three["timeline"]],
+                         [config.SHORT_CLIP_MAX_LEVEL] * (config.SUSTAIN_WINDOWS - 1) + ["High"])
+        self.assertEqual(three["urgency"], "High")
 
 
 if __name__ == "__main__":

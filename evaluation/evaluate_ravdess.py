@@ -24,6 +24,8 @@ import os
 import random
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "backend"))
+
 import audio_utils
 import config
 from emotion_model import EmotionModel, SHORT, CANONICAL
@@ -105,10 +107,10 @@ def main():
         lines.append("| %s | " % lab + " | ".join(str(conf[lab][c]) for c in cols) + " |")
     report = "\n".join(lines)
     print("\n" + report)
-    os.makedirs("evaluation", exist_ok=True)
-    with open(os.path.join("evaluation", "ravdess_results.md"), "w", encoding="utf-8") as fh:
+    out_dir = os.path.dirname(os.path.abspath(__file__))
+    with open(os.path.join(out_dir, "ravdess_results.md"), "w", encoding="utf-8") as fh:
         fh.write(report + "\n")
-    print("\nSaved to evaluation/ravdess_results.md")
+    print("\nSaved to %s" % os.path.join(out_dir, "ravdess_results.md"))
 
 
 if __name__ == "__main__":

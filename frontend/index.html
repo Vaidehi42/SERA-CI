@@ -5,10 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>SERA·CI | Real-time speech emotion analysis for cybercrime investigation</title>
 <meta name="description" content="SERA·CI: a research prototype for speech emotion analysis supporting cybercrime investigation triage. Prototype, not for operational use.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="stylesheet" href="static/vendor/fonts.css">
+<link rel="stylesheet" href="static/vendor/fontawesome/all.min.css">
 <style>
 :root{
   --bg:#090505;
@@ -168,6 +166,7 @@ tbody tr:last-child td{border-bottom:none}
 .alert{display:flex;gap:12px;align-items:flex-start;margin-top:16px;padding:14px 16px;border-radius:12px;border:1px solid rgba(255,48,48,.6);background:rgba(181,18,36,.18);color:var(--white);font-size:.92rem;}
 .alert i{color:var(--red);margin-top:3px}
 .wave-box{background:rgba(9,5,5,.85);border:1px solid rgba(255,48,48,.35);border-radius:12px;padding:14px;box-shadow:inset 0 0 30px rgba(255,48,48,.08);margin-bottom:20px;}
+#live-wave canvas{display:block;width:100%;height:120px}
 .recorder-head{display:flex;flex-direction:column;align-items:center;gap:6px;margin-bottom:20px;text-align:center}
 .timer{font-family:var(--font-mono);font-size:clamp(2.6rem,6vw,3.6rem);font-weight:700;letter-spacing:.04em;color:var(--white);text-shadow:0 0 18px rgba(255,48,48,.45)}
 .rec-status{font-size:.92rem;color:var(--muted)}
@@ -416,7 +415,7 @@ tbody tr:last-child td{border-bottom:none}
     <div class="section-head">
       <span class="kicker">Audio intake</span>
       <h2>Real-time audio analysis</h2>
-      <p>Record a live call with consent, or upload an existing WAV or MP3 file. Audio is analysed by a local speech-emotion model in 4-second windows, so you can see how a call changes over time. Results are indicative only.</p>
+      <p>Record a live call with consent, or upload an existing WAV, MP3, M4A, OGG or WebM file. Audio is analysed by a local speech-emotion model in 4-second windows, so you can see how a call changes over time. Results are indicative only.</p>
     </div>
     <div class="tabs" role="tablist">
       <button class="tab" role="tab" id="tab-live" data-tab="live" aria-selected="true" aria-controls="panel-live"><i class="fa-solid fa-microphone"></i> Live recording</button>
@@ -467,9 +466,9 @@ tbody tr:last-child td{border-bottom:none}
         <div class="dropzone" id="dropzone" role="button" tabindex="0">
           <div class="dz-icon"><i class="fa-solid fa-wave-square"></i></div>
           <p class="dz-title">Drag and drop an audio file here</p>
-          <p class="dz-sub">or click to browse. Accepted formats: WAV and MP3.</p>
+          <p class="dz-sub">or click to browse. Accepted formats: WAV, MP3, M4A, OGG and WebM.</p>
         </div>
-        <input type="file" id="file-input" accept=".wav,.mp3,audio/wav,audio/mpeg" hidden>
+        <input type="file" id="file-input" accept=".wav,.mp3,.m4a,.ogg,.webm,audio/*" hidden>
         <div class="file-info" id="file-info" hidden>
           <div class="file-meta"><i class="fa-solid fa-wave-square"></i><div><div class="file-name" id="file-name"></div><div class="file-size" id="file-size"></div></div></div>
         </div>
@@ -609,7 +608,6 @@ tbody tr:last-child td{border-bottom:none}
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="static/vendor/chart.umd.js"></script>
 <script src="static/vendor/wavesurfer.min.js"></script>
-<script src="static/vendor/record.min.js"></script>
 <script src="static/vendor/socket.io.min.js"></script>
 <script>
 (function(){
@@ -627,6 +625,8 @@ const EMO = {
   sur: { label: 'Surprised', cls: 'emo-hap' },
   hap: { label: 'Happy', cls: 'emo-hap' },
   neu: { label: 'Neutral', cls: 'emo-neu' },
+  oth: { label: 'Other', cls: 'emo-neu' },
+  unk: { label: 'Unknown', cls: 'emo-neu' },
   unc: { label: 'Uncertain', cls: 'emo-neu' }
 };
 const URG = {
@@ -674,7 +674,7 @@ $$('.reveal').forEach(el => io.observe(el));
   for(let i=0;i<48;i++) { const s=document.createElement('span'); s.style.animationDelay=(i*0.05).toFixed(2)+'s'; s.style.animationDuration=(1.1+Math.random()*0.8).toFixed(2)+'s'; hw.appendChild(s); }
 })();
 const charts = {};
-const EMO_COLORS = {ang:'#FF3030',fea:'#B51224',sad:'#7A0A18',dis:'#5A0A14',sur:'#FFB4AB',hap:'#FF8A80',neu:'#CCCCCC',unc:'#6B6B6B'};
+const EMO_COLORS = {ang:'#FF3030',fea:'#B51224',sad:'#7A0A18',dis:'#5A0A14',sur:'#FFB4AB',hap:'#FF8A80',neu:'#CCCCCC',oth:'#8A8A8A',unk:'#6B6B6B',unc:'#6B6B6B'};
 /* Dashboard numbers, charts and table are computed from saved history. */
 function updateDashboard() {
   const list = loadHistory();
@@ -713,49 +713,30 @@ function initDashboardCharts() {
   const days=[]; for(let i=6;i>=0;i--){const d=new Date();d.setDate(d.getDate()-i);days.push(d.toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short'}));}
   charts.daily = new Chart($('#chart-daily'), { type:'bar', data:{ labels:days, datasets:[{label:'Calls analysed',data:[0,0,0,0,0,0,0],backgroundColor:'rgba(255,48,48,0.75)',hoverBackgroundColor:'#FF3030',borderColor:'#FF3030',borderWidth:1,borderRadius:6,maxBarThickness:42}] }, options:{ maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{grid:{display:false}}, y:{beginAtZero:true,grid:{color:'rgba(255,48,48,0.1)'},ticks:{precision:0}} } } });
 }
-let recordPlugin=null, wsLive=null, wsUpload=null, uploadURL=null;
-let recordedBlob=null, recState='idle', liveDurationSec=0;
+let wsUpload=null, uploadURL=null;
+let recordedBlob=null, liveDurationSec=0;
 let uploadedFile=null;
 let currentAnalysis=null, analysing=false, playbackURL=null, segAudio=null, segTimer=null;
-const RecordPlugin = window.WaveSurfer && WaveSurfer.Record ? WaveSurfer.Record : null;
 $('#accept-mic').addEventListener('click', async () => {
   hideError('#mic-error');
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia) { showError('#mic-error','This browser cannot capture microphone audio. Try Chrome, Edge or Firefox, or use Upload audio instead.'); return; }
   try { const stream=await navigator.mediaDevices.getUserMedia({audio:true}); stream.getTracks().forEach(t=>t.stop()); }
   catch(e) { const denied=e&&(e.name==='NotAllowedError'||e.name==='SecurityError'); showError('#mic-error', denied ? 'Microphone access was denied. Allow microphone permission in your browser settings, then select Accept again.' : 'No microphone was found or it could not be opened. Check your device and try again.'); return; }
-  $('#consent-box').hidden=true; $('#recorder-ui').hidden=false; initLive();
+  $('#consent-box').hidden=true; $('#recorder-ui').hidden=false; $('#rec-status').textContent='Ready to record';
 });
-function setRecStatus(msg) { $('#rec-status').textContent=msg; }
-function updateRecButtons() {
-  const active=recState==='recording'||recState==='paused';
-  $('#btn-start').disabled=active; $('#btn-pause').disabled=!active; $('#btn-stop').disabled=!active;
-  $('#btn-pause').innerHTML=recState==='paused'?'<i class="fa-solid fa-play"></i> Resume':'<i class="fa-solid fa-pause"></i> Pause';
-}
-function initLive() {
-  if(wsLive){updateRecButtons();return;}
-  if(!RecordPlugin||!window.WaveSurfer){showError('#rec-error','The recording engine failed to load. Check your connection and reload the page.');return;}
-  try {
-    recordPlugin=RecordPlugin.create({scrollingWaveform:true,renderRecordedAudio:false});
-    wsLive=WaveSurfer.create({container:'#live-wave',waveColor:'#B51224',progressColor:'#FF3030',cursorWidth:0,height:120,barWidth:2,barGap:2,barRadius:2,interact:false,plugins:[recordPlugin]});
-  } catch(e){showError('#rec-error','The live waveform could not be initialised in this browser.');return;}
-  recordPlugin.on('record-progress',ms=>{liveDurationSec=ms/1000;$('#timer').textContent=fmtTime(liveDurationSec);});
-  recordPlugin.on('record-end',blob=>{recordedBlob=blob;recState='stopped';setRecStatus('Recording stopped. Ready to analyse.');$('#analyse-live').hidden=false;updateRecButtons();});
-  setRecStatus('Ready to record'); updateRecButtons();
-}
-$('#btn-start').addEventListener('click',async()=>{
-  if(!recordPlugin)return; hideError('#rec-error');
-  try{recordedBlob=null;liveDurationSec=0;$('#timer').textContent='00:00';$('#analyse-live').hidden=true;await recordPlugin.startRecording();recState='recording';setRecStatus('Recording in progress');}
-  catch(e){showError('#rec-error','Recording could not start. Microphone access may have been blocked.');}
-  updateRecButtons();
+$('#btn-start').addEventListener('click',()=>{
+  recordedBlob=null; liveDurationSec=0;
+  const btn=$('#analyse-live'); if(btn){btn.hidden=true;btn.disabled=false;}
+  hideError('#rec-error');
 });
-$('#btn-pause').addEventListener('click',()=>{
-  if(!recordPlugin)return;
-  if(recState==='recording'){recordPlugin.pauseRecording();recState='paused';setRecStatus('Paused');}
-  else if(recState==='paused'){recordPlugin.resumeRecording();recState='recording';setRecStatus('Recording in progress');}
-  updateRecButtons();
-});
-$('#btn-stop').addEventListener('click',()=>{if(!recordPlugin||(recState!=='recording'&&recState!=='paused'))return;recordPlugin.stopRecording();setRecStatus('Finalising recording…');});
 $('#analyse-live').addEventListener('click',()=>runAnalysis('Recorded',liveDurationSec,recordedBlob,recordingFilename(recordedBlob)));
+/* Bridge used by static/live.js after a live recording stops. */
+window.SERA_liveRecordingReady = function(blob, duration) {
+  recordedBlob = blob; liveDurationSec = duration;
+  const btn = $('#analyse-live');
+  if (btn) { btn.hidden = false; btn.disabled = false; }
+  const st = $('#rec-status'); if (st) st.textContent = 'Recording stopped. Ready to analyse.';
+};
 const dz=$('#dropzone'),fileInput=$('#file-input');
 dz.addEventListener('click',()=>fileInput.click());
 dz.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();fileInput.click();}});
@@ -765,18 +746,18 @@ dz.addEventListener('drop',e=>{const f=e.dataTransfer&&e.dataTransfer.files&&e.d
 fileInput.addEventListener('change',()=>{const f=fileInput.files[0];if(f)handleFile(f);fileInput.value='';});
 function setPlayIcon(playing){const b=$('#play-upload');b.innerHTML=playing?'<i class="fa-solid fa-pause"></i>':'<i class="fa-solid fa-play"></i>';b.setAttribute('aria-label',playing?'Pause audio':'Play audio');}
 function handleFile(file){
-  const extOk=/\.(wav|mp3)$/i.test(file.name);
-  if(!extOk){alert('Unsupported file type. Please upload a WAV or MP3 audio file.');return;}
+  const extOk=/\.(wav|mp3|m4a|ogg|webm)$/i.test(file.name);
+  if(!extOk){alert('Unsupported file type. Please upload a WAV, MP3, M4A, OGG or WebM audio file.');return;}
   uploadedFile=file;
-  $('#file-name').textContent=file.name; $('#file-size').textContent=fmtSize(file.size); $('#file-info').hidden=false; $('#upload-player').hidden=false; $('#analyse-upload').disabled=true; $('#play-upload').disabled=true; setPlayIcon(false);
+  $('#file-name').textContent=file.name; $('#file-size').textContent=fmtSize(file.size); $('#file-info').hidden=false; $('#upload-player').hidden=false; $('#analyse-upload').disabled=false; $('#play-upload').disabled=true; setPlayIcon(false);
   if(uploadURL)URL.revokeObjectURL(uploadURL); uploadURL=URL.createObjectURL(file);
   if(wsUpload){try{wsUpload.destroy();}catch(e){}}
-  if(!window.WaveSurfer){alert('The waveform library failed to load.');return;}
+  if(!window.WaveSurfer){$('#upload-player').hidden=true;return;}
   wsUpload=WaveSurfer.create({container:'#upload-wave',waveColor:'#B51224',progressColor:'#FF3030',cursorColor:'#FFFFFF',cursorWidth:2,height:110,barWidth:2,barGap:2,barRadius:2,normalize:true});
-  wsUpload.on('ready',d=>{$('#analyse-upload').disabled=false;$('#play-upload').disabled=false;$('#play-time').textContent=fmtTime(0)+' / '+fmtTime(d);});
+  wsUpload.on('ready',d=>{$('#play-upload').disabled=false;$('#play-time').textContent=fmtTime(0)+' / '+fmtTime(d);});
   wsUpload.on('timeupdate',t=>{$('#play-time').textContent=fmtTime(t)+' / '+fmtTime(wsUpload.getDuration());});
   wsUpload.on('play',()=>setPlayIcon(true)); wsUpload.on('pause',()=>setPlayIcon(false)); wsUpload.on('finish',()=>setPlayIcon(false));
-  wsUpload.load(uploadURL).catch(()=>{alert('This file could not be decoded. Please check it is a valid WAV or MP3.');$('#analyse-upload').disabled=true;});
+  wsUpload.load(uploadURL).catch(()=>{toast('Preview is not available in this browser, but you can still analyse the file.');$('#play-upload').disabled=true;});
 }
 $('#play-upload').addEventListener('click',()=>{if(wsUpload)wsUpload.playPause();});
 $('#analyse-upload').addEventListener('click',()=>runAnalysis('Uploaded',wsUpload?wsUpload.getDuration():0,uploadedFile,uploadedFile?uploadedFile.name:'upload.wav'));
@@ -927,7 +908,7 @@ function renderHistory(){
   $('#history-count').textContent=list.length+(list.length===1?' record':' records');
   $('#history-empty').hidden=list.length>0; $('#history-wrap').hidden=list.length===0; $('#clear-history').disabled=list.length===0;
   $('#history-body').innerHTML=list.map((a,i)=>{const e=EMO[a.dominant]||EMO.neu,u=URG[a.urgency]||URG.Low;
-    return `<tr><td class="mono">${esc(a.caseId)}</td><td class="mono">${esc(fmtDate(a.createdAt))}</td><td>${esc(a.source)}</td><td><span class="badge ${e.cls}">${e.label}</span></td><td><span class="badge ${u.cls}">${u.icon} ${esc(a.urgency)}</span></td><td class="conf-value">${a.confidence}%</td><td>${esc(a.action)}</td><td><button class="btn btn-ghost btn-sm" data-view="${i}"><i class="fa-solid fa-circle-info"></i> View</button></td></tr>`;
+    return `<tr><td class="mono">${esc(a.caseId)}</td><td class="mono">${esc(fmtDate(a.createdAt))}</td><td>${esc(a.source)}</td><td><span class="badge ${e.cls}">${esc(a.dominantLabel || e.label)}</span></td><td><span class="badge ${u.cls}">${u.icon} ${esc(a.urgency)}</span></td><td class="conf-value">${a.confidence}%</td><td>${esc(a.action)}</td><td><button class="btn btn-ghost btn-sm" data-view="${i}"><i class="fa-solid fa-circle-info"></i> View</button></td></tr>`;
   }).join('');
 }
 $('#history-body').addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(b)openReport(loadHistory()[+b.dataset.view]);});
@@ -938,7 +919,7 @@ function closeModal(){modal.classList.remove('open');modal.setAttribute('aria-hi
 function openReport(a){
   if(!a)return;
   const e=EMO[a.dominant]||EMO.neu,u=URG[a.urgency]||URG.Low;
-  $('#report-body').innerHTML=`<div class="modal-head"><h3 class="mono" id="report-title" style="font-size:1.15rem">${esc(a.caseId)}</h3><button class="icon-btn" data-close aria-label="Close report"><i class="fa-solid fa-xmark"></i></button></div><dl class="report-meta"><div><dt>Date and time</dt><dd>${esc(fmtDate(a.createdAt))}</dd></div><div><dt>Source</dt><dd>${esc(a.source)}</dd></div><div><dt>Duration</dt><dd class="mono">${fmtTime(a.duration)}</dd></div><div><dt>Dominant emotion</dt><dd><span class="badge ${e.cls}">${e.label}</span> <span class="conf-value">${a.confidence}%</span></dd></div><div><dt>Urgency</dt><dd><span class="badge ${u.cls}">${u.icon} ${esc(a.urgency)}</span></dd></div><div><dt>Action</dt><dd>${esc(a.action)}</dd></div></dl><h4>Confidence by emotion</h4>${KEYS.map(k=>`<div class="conf-row"><div class="conf-label">${EMO[k].label}<span class="conf-code">${k}</span></div><div class="conf-track"><div class="conf-fill${k==='neu'?' neu':''}" style="width:${(a.scores&&a.scores[k])||0}%"></div></div><div class="conf-value">${(a.scores&&a.scores[k])||0}%</div></div>`).join('')}<h4>Distress indicators (indicative only)</h4><ul class="indicator-list">${a.indicators.map(t=>`<li><i class="fa-solid fa-circle-info"></i><span>${esc(t)}</span></li>`).join('')}</ul><p class="indicator-note">Indicative output from the emotion2vec+ model. Predictions must not be used as evidence. Accuracy on Hindi, Marathi, Indian accents and phone-quality audio has not been validated.</p>`;
+  $('#report-body').innerHTML=`<div class="modal-head"><h3 class="mono" id="report-title" style="font-size:1.15rem">${esc(a.caseId)}</h3><button class="icon-btn" data-close aria-label="Close report"><i class="fa-solid fa-xmark"></i></button></div><dl class="report-meta"><div><dt>Date and time</dt><dd>${esc(fmtDate(a.createdAt))}</dd></div><div><dt>Source</dt><dd>${esc(a.source)}</dd></div><div><dt>Duration</dt><dd class="mono">${fmtTime(a.duration)}</dd></div><div><dt>Dominant emotion</dt><dd><span class="badge ${e.cls}">${esc(a.dominantLabel || e.label)}</span> <span class="conf-value">${a.confidence}%</span></dd></div><div><dt>Urgency</dt><dd><span class="badge ${u.cls}">${u.icon} ${esc(a.urgency)}</span></dd></div><div><dt>Action</dt><dd>${esc(a.action)}</dd></div></dl><h4>Confidence by emotion</h4>${KEYS.map(k=>`<div class="conf-row"><div class="conf-label">${EMO[k].label}<span class="conf-code">${k}</span></div><div class="conf-track"><div class="conf-fill${k==='neu'?' neu':''}" style="width:${(a.scores&&a.scores[k])||0}%"></div></div><div class="conf-value">${(a.scores&&a.scores[k])||0}%</div></div>`).join('')}<h4>Distress indicators (indicative only)</h4><ul class="indicator-list">${a.indicators.map(t=>`<li><i class="fa-solid fa-circle-info"></i><span>${esc(t)}</span></li>`).join('')}</ul><p class="indicator-note">Indicative output from the emotion2vec+ model. Predictions must not be used as evidence. Accuracy on Hindi, Marathi, Indian accents and phone-quality audio has not been validated.</p>`;
   openModal(); $('#report-body [data-close]').focus();
 }
 modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('[data-close]'))closeModal();});

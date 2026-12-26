@@ -1,7 +1,7 @@
 """
 SERA·CI Flask backend (step 1: model, upload analysis, live WebSocket, urgency).
 
-Run:  python app.py   then open http://127.0.0.1:5000
+Run:  python backend/app.py   then open http://127.0.0.1:5000
 Login + SQLite history are planned for the next step and are NOT in this file yet.
 """
 import logging
@@ -21,6 +21,8 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname
 log = logging.getLogger("sera.app")
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+PROJECT_ROOT = os.path.dirname(BASE_DIR)
+FRONTEND_DIR = os.path.join(PROJECT_ROOT, "frontend")
 app = Flask(__name__, static_folder=None)
 app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD_MB * 1024 * 1024
 # cors_allowed_origins=None => same-origin only (no wildcard CORS). The page is served by this same server.
@@ -54,12 +56,12 @@ def security_headers(resp):
 
 @app.get("/")
 def index():
-    return send_from_directory(BASE_DIR, "index.html")
+    return send_from_directory(FRONTEND_DIR, "index.html")
 
 
 @app.get("/static/<path:name>")
-def static_js(name):
-    return send_from_directory(os.path.join(BASE_DIR, "static"), name)
+def static_files(name):
+    return send_from_directory(os.path.join(FRONTEND_DIR, "static"), name)
 
 
 @app.get("/health")
@@ -172,12 +174,8 @@ def on_audio_window(data):
 
     sess["risks"].append(urgency.window_risk(probs))
     sess["count"] += 1
-    recent = sess["risks"][-config.SUSTAIN_WINDOWS:]
-    sustained = sorted(recent)[len(recent) // 2] if len(recent) % 2 else \
-        (sorted(recent)[len(recent) // 2 - 1] + sorted(recent)[len(recent) // 2]) / 2
-    level = urgency.level_for(sustained)
-    if len(sess["risks"]) < config.SUSTAIN_WINDOWS and level == "High":
-        level = config.SHORT_CLIP_MAX_LEVEL
+    sustained = urgency.sustained_series(sess["risks"])[-1]
+    level = urgency.capped_level(sustained, sess["count"])
     top, conf = pipeline.top_of(probs)
     emit("window_result", {
         "seq": seq, "skipped": False,

@@ -19,6 +19,7 @@ import audio_utils
 import config
 import database
 import pipeline
+import rate_limit
 import urgency
 from emotion_model import EmotionModel, SHORT
 
@@ -67,6 +68,12 @@ socketio = SocketIO(app, async_mode="threading", cors_allowed_origins=None,
 model = EmotionModel()
 _model_error = None
 _db_ready_path = None
+LOGIN_LIMITER = rate_limit.LoginRateLimiter(
+    max_failures=config.LOGIN_MAX_FAILURES,
+    window_seconds=config.LOGIN_WINDOW_SECONDS,
+    lockout_seconds=config.LOGIN_LOCKOUT_SECONDS,
+    max_ip_failures=config.LOGIN_MAX_IP_FAILURES,
+)
 
 
 def ensure_model():
@@ -174,13 +181,28 @@ def public_config():
 @app.post("/api/login")
 def api_login():
     data = request.get_json(silent=True) or {}
-    username = str(data.get("username") or "")
+    username = str(data.get("username") or "").strip()
     password = str(data.get("password") or "")
     if not username or not password:
         return jsonify({"error": "Enter your username and password."}), 400
+    ip = request.remote_addr or "unknown"
+    wait = LOGIN_LIMITER.retry_after(username, ip)
+    if wait > 0:
+        database.audit_event(None, "login_blocked",
+                             detail={"username": username[:64], "retryAfter": wait})
+        resp = jsonify({
+            "error": "Too many failed sign-in attempts. Try again in %d second%s."
+                     % (wait, "" if wait == 1 else "s"),
+            "retryAfter": wait,
+        })
+        resp.status_code = 429
+        resp.headers["Retry-After"] = str(wait)
+        return resp
     user = database.authenticate(username, password)
     if not user:
+        LOGIN_LIMITER.record_failure(username, ip)
         return jsonify({"error": "Invalid username or password."}), 401
+    LOGIN_LIMITER.record_success(username, ip)
     session.clear()
     session["user_id"] = user["id"]
     session["csrf"] = secrets.token_urlsafe(32)

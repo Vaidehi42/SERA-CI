@@ -24,6 +24,7 @@ import config
 import database
 import emotion_model
 import pipeline
+import rate_limit
 import urgency
 import validate_urgency
 
@@ -197,6 +198,74 @@ class Urgency(unittest.TestCase):
         self.assertEqual([w["level"] for w in three["timeline"]],
                          [config.SHORT_CLIP_MAX_LEVEL] * (config.SUSTAIN_WINDOWS - 1) + ["High"])
         self.assertEqual(three["urgency"], "High")
+
+
+class LoginRateLimiterTests(unittest.TestCase):
+    class Clock:
+        def __init__(self):
+            self.t = 1000.0
+
+        def __call__(self):
+            return self.t
+
+    def setUp(self):
+        self.clock = self.Clock()
+        self.limiter = rate_limit.LoginRateLimiter(
+            max_failures=3, window_seconds=60, lockout_seconds=120,
+            max_ip_failures=5, clock=self.clock)
+
+    def test_username_lockout_and_expiry(self):
+        self.assertEqual(self.limiter.retry_after("alice", "10.0.0.1"), 0)
+        for _ in range(2):
+            self.limiter.record_failure("alice", "10.0.0.1")
+        self.assertEqual(self.limiter.retry_after("alice", "10.0.0.1"), 0)
+        self.limiter.record_failure("alice", "10.0.0.1")       # 3rd failure
+        self.assertEqual(self.limiter.retry_after("alice", "10.0.0.1"), 120)
+        # Username matching is case-insensitive and trimmed.
+        self.assertEqual(self.limiter.retry_after("  ALICE ", "10.0.0.2"), 120)
+        # Another username on another IP is unaffected.
+        self.assertEqual(self.limiter.retry_after("bob", "10.0.0.2"), 0)
+        self.clock.t += 119
+        self.assertEqual(self.limiter.retry_after("alice", "10.0.0.1"), 1)
+        self.clock.t += 1
+        self.assertEqual(self.limiter.retry_after("alice", "10.0.0.1"), 0)
+        # After expiry the failure count starts fresh: one failure does not re-lock.
+        self.limiter.record_failure("alice", "10.0.0.1")
+        self.assertEqual(self.limiter.retry_after("alice", "10.0.0.1"), 0)
+
+    def test_old_failures_outside_window_do_not_accumulate(self):
+        self.limiter.record_failure("alice", "10.0.0.1")
+        self.limiter.record_failure("alice", "10.0.0.1")
+        self.clock.t += 61
+        self.limiter.record_failure("alice", "10.0.0.1")
+        self.assertEqual(self.limiter.retry_after("alice", "10.0.0.1"), 0)
+
+    def test_success_clears_username_but_not_ip_history(self):
+        for _ in range(2):
+            self.limiter.record_failure("alice", "10.0.0.1")
+        self.limiter.record_success("alice", "10.0.0.1")
+        for _ in range(2):
+            self.limiter.record_failure("alice", "10.0.0.1")
+        self.assertEqual(self.limiter.retry_after("alice", "10.0.0.1"), 0)
+
+        # IP failures span usernames and survive another user's successful login.
+        for user in ("u1", "u2", "u3"):
+            self.limiter.record_failure(user, "10.0.0.9")
+        self.limiter.record_success("u4", "10.0.0.9")
+        self.assertEqual(self.limiter.retry_after("u1", "10.0.0.9"), 0)  # u1 had 1 failure
+        self.assertEqual(self.limiter.retry_after("u5", "10.0.0.9"), 0)  # IP has 3/5
+        self.limiter.record_failure("u5", "10.0.0.9")
+        self.limiter.record_failure("u6", "10.0.0.9")
+        self.assertEqual(self.limiter.retry_after("u5", "10.0.0.9"), 120)
+        self.assertEqual(self.limiter.retry_after("fresh", "10.0.0.9"), 120)
+
+    def test_zero_disables_limit(self):
+        limiter = rate_limit.LoginRateLimiter(
+            max_failures=0, window_seconds=60, lockout_seconds=120,
+            max_ip_failures=0, clock=self.clock)
+        for i in range(50):
+            limiter.record_failure("alice", "10.0.0.1")
+        self.assertEqual(limiter.retry_after("alice", "10.0.0.1"), 0)
 
 
 class ValidationMetrics(unittest.TestCase):
@@ -457,13 +526,17 @@ class Api(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
         self._old_db = config.DB_PATH
+        self._old_limiter = backend_app.LOGIN_LIMITER
         config.DB_PATH = os.path.join(self._tmp.name, "sera-api.sqlite3")
+        backend_app.LOGIN_LIMITER = rate_limit.LoginRateLimiter(
+            max_failures=3, window_seconds=60, lockout_seconds=120, max_ip_failures=50)
         database.init_db()
         database.create_user("admin1", "secretpass1", role="admin")
         database.create_user("off1", "secretpass2", role="officer")
         self.client = backend_app.app.test_client()
 
     def tearDown(self):
+        backend_app.LOGIN_LIMITER = self._old_limiter
         config.DB_PATH = self._old_db
         self._tmp.cleanup()
 
@@ -506,6 +579,38 @@ class Api(unittest.TestCase):
         self.assertTrue(any(e["action"] == "review_override" for e in events))
         self.assertEqual(self.client.post("/api/logout", headers={"X-CSRF-Token": csrf_admin}).status_code, 200)
         self.assertEqual(self.client.get("/api/me").status_code, 401)
+
+    def test_login_rate_limit_blocks_and_audits(self):
+        for _ in range(3):
+            res = self.client.post("/api/login", json={"username": "off1", "password": "wrong"})
+            self.assertEqual(res.status_code, 401)
+        # Even the correct password is refused while locked out.
+        locked = self.client.post("/api/login", json={"username": "off1", "password": "secretpass2"})
+        self.assertEqual(locked.status_code, 429)
+        self.assertEqual(locked.headers.get("Retry-After"), "120")
+        body = locked.get_json()
+        self.assertEqual(body["retryAfter"], 120)
+        self.assertIn("Too many failed sign-in attempts", body["error"])
+        # A different username from the same IP is still allowed (separate username bucket).
+        self.assertEqual(self.client.post("/api/login",
+                                         json={"username": "admin1", "password": "wrong"}).status_code, 401)
+        csrf = self._login("admin1", "secretpass1")
+        events = self.client.get("/api/audit", headers={"X-CSRF-Token": csrf}).get_json()["events"]
+        self.assertTrue(any(e["action"] == "login_blocked" and e["detail"].get("retryAfter") == 120
+                            for e in events))
+        self.assertEqual(self.client.post("/api/logout", headers={"X-CSRF-Token": csrf}).status_code, 200)
+
+    def test_successful_login_resets_username_failures(self):
+        for _ in range(2):
+            self.assertEqual(self.client.post("/api/login",
+                                              json={"username": "off1", "password": "wrong"}).status_code, 401)
+        self._login("off1", "secretpass2")
+        for _ in range(2):
+            self.assertEqual(self.client.post("/api/login",
+                                              json={"username": "off1", "password": "wrong"}).status_code, 401)
+        # Two post-success failures must not trigger a 3-failure lockout.
+        self.assertEqual(self.client.post("/api/login",
+                                          json={"username": "off1", "password": "secretpass2"}).status_code, 200)
 
 
 if __name__ == "__main__":

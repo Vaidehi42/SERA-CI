@@ -99,3 +99,13 @@ DB_PATH = os.environ.get("SERA_DB", os.path.join(DATA_DIR, "sera.sqlite3"))
 SESSION_HOURS = int(os.environ.get("SERA_SESSION_HOURS", "8"))
 # Set to "1" when serving over HTTPS so the session cookie is Secure.
 COOKIE_SECURE = os.environ.get("SERA_COOKIE_SECURE", "0") == "1"
+
+# ------------------------------------------------ login rate limiting ----
+# After LOGIN_MAX_FAILURES wrong passwords for one username inside
+# LOGIN_WINDOW_SECONDS, that username is locked for LOGIN_LOCKOUT_SECONDS.
+# LOGIN_MAX_IP_FAILURES does the same per client IP across all usernames.
+# 0 disables the corresponding limit. State is in memory and resets on restart.
+LOGIN_MAX_FAILURES = int(os.environ.get("SERA_LOGIN_MAX_FAILURES", "5"))
+LOGIN_WINDOW_SECONDS = int(os.environ.get("SERA_LOGIN_WINDOW_SECONDS", "300"))
+LOGIN_LOCKOUT_SECONDS = int(os.environ.get("SERA_LOGIN_LOCKOUT_SECONDS", "300"))
+LOGIN_MAX_IP_FAILURES = int(os.environ.get("SERA_LOGIN_MAX_IP_FAILURES", "20"))

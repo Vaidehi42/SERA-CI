@@ -3,15 +3,16 @@
 Real-time and recorded call analysis that gives officers an **indicative** urgency signal.
 Emotion predictions are **not evidence** of intent, honesty or guilt. A human always decides.
 
-> **Status: Steps 1–4 complete.**
+> **Status: Steps 1–5 complete.**
 > Done: fixes, emotion2vec+ model, live analysis, uploaded-call timeline, urgency scoring,
 > unit tests, evaluation script, **officer login (PBKDF2-hashed passwords), SQLite metadata
 > history (replacing `localStorage`), human confirm/override reviews with required notes,
 > consent recording and an audit log (who / what / when)**, login rate limiting, case export
 > (CSV + per-case Markdown report), a small validation on public Hindi/Marathi/Indian-English
-> speech clips (see Validation below; not real call data), and **web-based password change
+> speech clips (see Validation below; not real call data), **web-based password change
 > plus a supervisor/admin user-management screen (create, deactivate/reactivate, reset
-> password), all audited**.
+> password), all audited**, and **deployment readiness: HTTPS/reverse-proxy setup, filtered
+> audit log, and SQLite backup/restore tooling**.
 > Audio is still never stored; only analysis metadata, review notes and account/audit events
 > live in `data/sera.sqlite3` (gitignored).
 
@@ -76,6 +77,15 @@ Account-management notes:
 - All mutating calls require the existing logged-in session and `X-CSRF-Token`; APIs are role-gated server-side, not just hidden in the UI.
 - Passwords are never returned by the user list API and are still stored only as PBKDF2-HMAC-SHA256 hashes.
 
+## What changed in Step 5 (deployment readiness, audit filters, backups)
+
+| Item | Where / behaviour |
+|---|---|
+| HTTPS / reverse proxy | Documented nginx + TLS deployment below. `SERA_COOKIE_SECURE=1` sets the session cookie's `Secure` flag; `SERA_TRUST_PROXY=1` enables `ProxyFix` for one trusted proxy so `X-Forwarded-For/Proto/Host` give the real client IP (for login rate limiting) and HTTPS scheme. Keep the backend bound to `127.0.0.1` behind nginx |
+| Audit log filters | `GET /api/audit` accepts `user` (acting username), `action`, `from` / `to` (`YYYY-MM-DD`, inclusive whole UTC days) and `limit` (`1`–`1000`, default `200`). It returns `events`, `total`, `limit`, `filters` and `options` (`users`, `actions`) for the filter dropdowns. The Audit log page has User, Action type, From (UTC) and To (UTC) controls, Apply/Clear buttons, and shows how many matching events are displayed out of the total. Indexes on `audit_log.user_id` and `audit_log.action` support the filters |
+| Backup / restore | `backend/backup.py` provides `backup` (SQLite online backup API — WAL-safe while the server runs; validates the copy; refuses to overwrite an existing file) and `restore <file> --yes` (validates the backup, saves the current database to a pre-restore safety copy first, swaps files atomically and cleans stale `-wal`/`-shm`/`-journal` files). Stop the service before restoring; details below |
+| Deployment guide | New section below with fresh-server steps, environment variables, systemd unit, nginx TLS/WebSocket config, certificate options, proxy/session safety and verification steps |
+
 ## Files
 
 ```
@@ -89,7 +99,8 @@ backend/urgency.py         0-100 causal sustained urgency + plain explanation
 backend/pipeline.py        windows -> model -> urgency -> result JSON
 backend/rate_limit.py      in-memory per-username and per-IP login rate limiter
 backend/exporting.py       CSV / Markdown export formatting + formula-injection protection
-frontend/index.html        the red/black UI + login gate, dashboard, history, review modal, audit page
+backend/backup.py          SQLite online backup / verified restore script (WAL-safe backup)
+frontend/index.html        the red/black UI + login gate, dashboard, history, review modal, audit page, users page
 frontend/static/live.js, pcm-worklet.js   single-stream live capture + analysis
 frontend/static/vendor/    Chart.js, WaveSurfer, Socket.IO, fonts, Font Awesome
 tests/test_core.py         unit tests (no model/ffmpeg needed; API tests run when Flask is present)
@@ -137,18 +148,296 @@ data/                      created at runtime: sera.sqlite3 + secret.key (gitign
 
 ### Optional environment variables
 
+Environment variables are read from the process environment. The app does **not** load `.env` automatically; copy `.env.example` as a reference, source it in your shell, or pass it via your service manager (the deployment guide uses systemd `EnvironmentFile=`).
+
 | Variable | Default | Purpose |
 |---|---|---|
-| `SERA_DB` | `data/sera.sqlite3` | SQLite database path |
-| `SERA_DATA_DIR` | `<project>/data` | Where `secret.key` (session signing key) is stored |
-| `SERA_SECRET_KEY` | generated into `data/secret.key` | Explicit Flask session signing key |
+| `SERA_MODEL` | `iic/emotion2vec_plus_base` | FunASR model id |
+| `SERA_MODEL_HUB` | `ms` | Model hub: `ms` (ModelScope) or `hf` (Hugging Face) |
+| `SERA_PRELOAD_MODEL` | `1` | Preload the model at startup (`0` loads on first request) |
+| `SERA_HOST` | `127.0.0.1` | Bind address; keep loopback behind a reverse proxy |
+| `SERA_PORT` | `5000` | Bind port |
+| `SERA_FFMPEG` | `ffmpeg` | ffmpeg binary name or path |
+| `SERA_DATA_DIR` | `<project>/data` | Where `secret.key` and default `backups/` live |
+| `SERA_DB` | `data/sera.sqlite3` | SQLite database path (defaults under `SERA_DATA_DIR`) |
+| `SERA_SECRET_KEY` | generated into `data/secret.key` | Explicit Flask session signing key; changing it logs everyone out |
 | `SERA_SESSION_HOURS` | `8` | Login session lifetime |
-| `SERA_COOKIE_SECURE` | `0` | Set to `1` when serving over HTTPS |
+| `SERA_COOKIE_SECURE` | `0` | Set to `1` when serving over HTTPS so the session cookie has the `Secure` flag |
+| `SERA_TRUST_PROXY` | `0` | Set to `1` only behind one trusted reverse proxy so forwarded client IP/proto/host headers are honoured |
 | `SERA_LOGIN_MAX_FAILURES` | `5` | Failed logins allowed per username inside the window before lockout (`0` disables) |
 | `SERA_LOGIN_MAX_IP_FAILURES` | `20` | Failed logins allowed per client IP inside the window across all usernames (`0` disables) |
 | `SERA_LOGIN_WINDOW_SECONDS` | `300` | Sliding window for counting failures |
 | `SERA_LOGIN_LOCKOUT_SECONDS` | `300` | Lockout duration once a limit is reached |
 | `SERA_USER`, `SERA_PASSWORD` | — | Credentials used by `tests/smoke_test.py` |
+
+## Deployment (beyond localhost)
+
+SERA·CI runs as **one Python process** (Flask-SocketIO in threading mode) with the emotion model loaded in memory. Live Socket.IO session state and login rate-limit counters are also in memory. Run one instance/worker: multiple workers would each load another copy of the model and would not share rate-limit counters or live connections.
+
+Recommended topology:
+
+```
+browser -- HTTPS / WSS --> nginx (TLS on 443) -- HTTP --> 127.0.0.1:5000 SERA·CI
+```
+
+Do **not** expose port `5000` directly. Browsers only allow microphone access in a secure context, so live recording needs HTTPS on any hostname other than `localhost`/`127.0.0.1`.
+
+### 1. Fresh Ubuntu/Debian server (example)
+
+These steps assume the domain `sera.example.org` points at the server and that you run commands from a copy of this repository placed at `/opt/sera-ci` (for example with `git clone` or `rsync`). Replace paths/domains as needed.
+
+1. Install system packages (Python 3.10/3.11 is recommended; a version with PyTorch wheels for your platform is required):
+
+   ```bash
+   sudo apt update
+   sudo apt install -y python3 python3-venv python3-pip ffmpeg nginx certbot
+   ```
+
+2. Create a service account and writable data directory, then copy the project into `/opt/sera-ci`:
+
+   ```bash
+   sudo useradd --system --home-dir /opt/sera-ci --shell /usr/sbin/nologin sera-ci || true
+   sudo mkdir -p /opt/sera-ci /var/lib/sera-ci
+   sudo chown -R sera-ci:sera-ci /opt/sera-ci /var/lib/sera-ci
+   ```
+
+3. Create the virtual environment and install dependencies as the service user:
+
+   ```bash
+   sudo -u sera-ci bash -lc 'cd /opt/sera-ci && python3 -m venv .venv && \
+     .venv/bin/python -m pip install --upgrade pip && \
+     .venv/bin/pip install -r requirements.txt'
+   ```
+
+4. Create `/etc/sera-ci.env` (generate the key with `openssl rand -hex 32`):
+
+   ```ini
+   SERA_HOST=127.0.0.1
+   SERA_PORT=5000
+   SERA_DATA_DIR=/var/lib/sera-ci
+   SERA_DB=/var/lib/sera-ci/sera.sqlite3
+   SERA_SECRET_KEY=replace-with-a-long-random-secret
+   SERA_COOKIE_SECURE=1
+   SERA_TRUST_PROXY=1
+   SERA_SESSION_HOURS=8
+   SERA_LOGIN_MAX_FAILURES=5
+   SERA_LOGIN_MAX_IP_FAILURES=20
+   SERA_LOGIN_WINDOW_SECONDS=300
+   SERA_LOGIN_LOCKOUT_SECONDS=300
+   SERA_PRELOAD_MODEL=1
+   SERA_MODEL=iic/emotion2vec_plus_base
+   SERA_MODEL_HUB=ms
+   SERA_FFMPEG=ffmpeg
+   PYTHONDONTWRITEBYTECODE=1
+   HOME=/var/lib/sera-ci
+   ```
+
+   Lock down the file: `sudo chown root:sera-ci /etc/sera-ci.env && sudo chmod 640 /etc/sera-ci.env`.
+
+   - `SERA_COOKIE_SECURE=1` and `SERA_TRUST_PROXY=1` are for the HTTPS nginx setup below. Leave `SERA_COOKIE_SECURE=0` for plain local HTTP tests (`http://127.0.0.1:5000`), otherwise the browser will not send the cookie over HTTP.
+   - `SERA_TRUST_PROXY=1` trusts exactly one proxy hop (`X-Forwarded-For/Proto/Host`). Never set it if clients can reach port 5000 directly. Behind nginx it lets login rate limiting use each caller's real IP instead of seeing every request as `127.0.0.1`.
+   - `SERA_SECRET_KEY` (or keeping the generated `secret.key` in `SERA_DATA_DIR`) signs session cookies; changing it forces everyone to sign in again. Never commit it.
+   - `HOME=/var/lib/sera-ci` puts the ModelScope model cache under the writable data directory. The first start downloads the model (hundreds of MB); `/health` reports `modelLoaded` once ready. If you do not set `SERA_SECRET_KEY`, the app writes `/var/lib/sera-ci/secret.key` with restrictive permissions.
+
+5. Create the first admin account (the command prompts for a password):
+
+   ```bash
+   sudo -u sera-ci bash -c 'set -a; . /etc/sera-ci.env; set +a; cd /opt/sera-ci && \
+     .venv/bin/python backend/manage.py create-user admin --name "Administrator" --role admin'
+   ```
+
+   Further accounts can be created from the web **Users** page after signing in.
+
+6. Install the systemd service at `/etc/systemd/system/sera-ci.service`:
+
+   ```ini
+   [Unit]
+   Description=SERA CI speech emotion recognition server
+   After=network.target
+
+   [Service]
+   Type=simple
+   User=sera-ci
+   Group=sera-ci
+   WorkingDirectory=/opt/sera-ci
+   EnvironmentFile=/etc/sera-ci.env
+   ExecStart=/opt/sera-ci/.venv/bin/python backend/app.py
+   Restart=on-failure
+   RestartSec=5
+   TimeoutStopSec=30
+   NoNewPrivileges=true
+   PrivateTmp=true
+   ProtectSystem=strict
+   ProtectHome=true
+   ReadWritePaths=/var/lib/sera-ci
+   UMask=0077
+
+   [Install]
+   WantedBy=multi-user.target
+   ```
+
+   ```bash
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now sera-ci
+   sudo systemctl status sera-ci --no-pager
+   curl http://127.0.0.1:5000/health   # modelLoaded becomes true after first model load
+   ```
+
+   Follow logs with `sudo journalctl -u sera-ci -f`. If the model download fails, check the service user's network access and the cache under `/var/lib/sera-ci/.cache`.
+
+### 2. nginx, HTTPS and certificates
+
+1. Allow only web traffic through the firewall (keep `5000` private):
+
+   ```bash
+   sudo ufw allow 'Nginx Full'
+   ```
+
+2. Put a temporary HTTP-only nginx site in place to obtain a certificate with certbot's webroot method. Create `/etc/nginx/sites-available/sera-ci`:
+
+   ```nginx
+   server {
+       listen 80;
+       listen [::]:80;
+       server_name sera.example.org;
+
+       root /var/www/html;
+       location /.well-known/acme-challenge/ {
+           try_files $uri =404;
+       }
+       location / {
+           return 301 https://$host$request_uri;
+       }
+   }
+   ```
+
+   Enable it and get the certificate:
+
+   ```bash
+   sudo mkdir -p /var/www/html
+   sudo ln -sf /etc/nginx/sites-available/sera-ci /etc/nginx/sites-enabled/sera-ci
+   sudo rm -f /etc/nginx/sites-enabled/default
+   sudo nginx -t && sudo systemctl reload nginx
+   sudo certbot certonly --webroot -w /var/www/html -d sera.example.org
+   ```
+
+   For an internal/lab hostname without public DNS, use an internal CA certificate or a self-signed certificate instead (the browser must trust it or you must accept the warning once):
+
+   ```bash
+   sudo mkdir -p /etc/ssl/sera
+   sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+     -keyout /etc/ssl/sera/key.pem -out /etc/ssl/sera/cert.pem \
+     -subj "/CN=sera.internal"
+   ```
+
+3. Replace `/etc/nginx/sites-available/sera-ci` with the TLS + WebSocket config (for a public cert; adjust the certificate paths if using the self-signed example):
+
+   ```nginx
+   map $http_upgrade $connection_upgrade {
+       default upgrade;
+       ''      close;
+   }
+
+   server {
+       listen 80;
+       listen [::]:80;
+       server_name sera.example.org;
+
+       location /.well-known/acme-challenge/ {
+           root /var/www/html;
+       }
+       location / {
+           return 301 https://$host$request_uri;
+       }
+   }
+
+   server {
+       listen 443 ssl;
+       listen [::]:443 ssl;
+       # On nginx >= 1.25 use `listen 443 ssl;` plus `http2 on;` instead.
+       server_name sera.example.org;
+
+       ssl_certificate     /etc/letsencrypt/live/sera.example.org/fullchain.pem;
+       ssl_certificate_key /etc/letsencrypt/live/sera.example.org/privkey.pem;
+       ssl_protocols TLSv1.2 TLSv1.3;
+       ssl_prefer_server_ciphers off;
+
+       client_max_body_size 30m;   # >= app MAX_UPLOAD_MB (25 MB) plus multipart overhead
+       proxy_read_timeout 300s;
+       proxy_send_timeout 300s;
+
+       location / {
+           proxy_pass http://127.0.0.1:5000;
+           proxy_http_version 1.1;
+           proxy_set_header Host $host;
+           proxy_set_header X-Real-IP $remote_addr;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+           proxy_set_header X-Forwarded-Host $host;
+           proxy_set_header Upgrade $http_upgrade;
+           proxy_set_header Connection $connection_upgrade;
+           proxy_buffering off;
+       }
+   }
+   ```
+
+   ```bash
+   sudo nginx -t && sudo systemctl reload nginx
+   ```
+
+   The `Upgrade`/`Connection` headers and `/socket.io` traffic keep the live-analysis WebSocket working over `wss://`. Certbot's systemd timer renews the certificate automatically; the webroot location remains available for renewals.
+
+4. Verify from another machine:
+
+   ```bash
+   curl -I http://sera.example.org/          # 301 redirect to https://
+   curl -sS https://sera.example.org/health  # {"ok": true, "modelLoaded": true, ...}
+   curl -sS -i -X POST https://sera.example.org/api/login \
+     -H 'Content-Type: application/json' \
+     -d '{"username":"admin","password":"your-password"}' | grep -i set-cookie
+   # expect: HttpOnly; SameSite=Lax; Secure
+   ```
+
+   Then sign in through the browser, confirm the cookie shows `Secure`, `HttpOnly` and `SameSite=Lax`, test live recording over HTTPS (microphone permission), save/review a case, and confirm Socket.IO/WSS connects. Session cookies are HttpOnly, SameSite=Lax and, with `SERA_COOKIE_SECURE=1`, Secure; CSRF tokens are still required on every mutating request.
+
+Deployment notes:
+- `X-Forwarded-Proto` is trusted only because `SERA_TRUST_PROXY=1`; keep `SERA_HOST=127.0.0.1` and firewall port `5000` so clients cannot bypass nginx and spoof forwarded headers.
+- `SERA_COOKIE_SECURE=1` requires HTTPS. If you test the backend directly on `http://127.0.0.1:5000`, temporarily set it to `0` or logins will not stick.
+- This guide runs the included single-process Werkzeug/Flask-SocketIO server behind nginx. That is suitable for a small controlled pilot, not a hardened multi-worker public deployment. Keep one instance because model memory, live session state and rate-limit counters are per process.
+- Login rate-limit state is in memory and resets when the service restarts; add edge rate limiting at nginx/proxy if you need it to survive restarts.
+
+### 3. Backups and restore
+
+SQLite runs in WAL mode, so do not simply copy `sera.sqlite3` while the server is running. Use `backend/backup.py`; it uses SQLite's online backup API, captures committed WAL data consistently, integrity-checks the result and refuses to overwrite an existing backup path.
+
+```bash
+# While the server is running (WAL-safe)
+python backend/backup.py backup
+
+# Explicit paths (use the service account so files keep the right ownership)
+python backend/backup.py backup --db /var/lib/sera-ci/sera.sqlite3 \
+  --out /var/backups/sera/sera-$(date -u +%Y%m%d-%H%M%S).sqlite3
+```
+
+With no `--out`, backups go to `$SERA_DATA_DIR/backups/sera-<UTC timestamp>.sqlite3` (or `data/backups/` locally). Backups contain case metadata, review notes, audit history and password hashes (not audio) — treat them as sensitive and keep them access-restricted/encrypted and offsite as appropriate.
+
+To restore (stop the service first):
+
+```bash
+sudo systemctl stop sera-ci
+sudo -u sera-ci bash -c 'set -a; . /etc/sera-ci.env; set +a; cd /opt/sera-ci && \
+  .venv/bin/python backend/backup.py restore /var/backups/sera/sera-YYYYMMDD-HHMMSS.sqlite3 --yes'
+sudo systemctl start sera-ci
+curl http://127.0.0.1:5000/health
+```
+
+`restore` validates SQLite integrity and the SERA·CI tables, refuses to overwrite the database without `--yes`, saves the current database to `backups/pre-restore-<UTC timestamp>.sqlite3` next to the target first, then replaces the database and removes stale `-wal`/`-shm`/`-journal` files. The session signing key (`SERA_SECRET_KEY` or `data/secret.key`) is not inside the SQLite backup; losing it only invalidates existing sessions, not case data.
+
+Example cron entry (runs as `sera-ci`, creates a timestamped backup daily at 02:15 UTC; adjust path/retention/offsite copy):
+
+```cron
+15 2 * * * cd /opt/sera-ci && set -a && . /etc/sera-ci.env && set +a && .venv/bin/python backend/backup.py backup --out /var/backups/sera/sera-$(date -u +\%Y\%m\%d-\%H\%M\%S).sqlite3
+```
 
 ## API overview
 
@@ -158,6 +447,7 @@ Auth: `POST /api/login`, `POST /api/logout`, `GET /api/me`, `POST /api/consent`,
 `POST /api/me/password` takes `{"currentPassword", "newPassword"}` and requires login + `X-CSRF-Token`; a wrong current password returns `400` so the existing session stays usable.
 Requires login (and `X-CSRF-Token` on POST): `POST /analyse`, `POST /api/cases`, `GET /api/cases`, `GET /api/cases/export.csv`, `GET /api/cases/<caseId>`, `GET /api/cases/<caseId>/report.md`, `POST /api/cases/<caseId>/review`, `GET /api/dashboard`.
 Supervisor/admin only: `GET /api/audit`, `GET /api/users`, `POST /api/users` (`{username, displayName, role, password}` -> 201), `POST /api/users/<username>/status` (`{active: true|false}`), `POST /api/users/<username>/password` (`{newPassword}`). The user-management POSTs require login + `X-CSRF-Token`; resetting your own password through the admin route is refused, and you cannot deactivate your own account. Supervisors cannot create admin accounts or deactivate/reset an admin account (`403`).
+`GET /api/audit` filters: `user` (actor username, case-insensitive), `action`, `from` and `to` (`YYYY-MM-DD`, inclusive whole UTC days), and `limit` (`1`–`1000`, default `200`). It returns `{events, total, limit, filters, options}` where `options.users` / `options.actions` populate the UI filter controls; invalid or reversed dates return `400`. Events are newest first.
 Live Socket.IO (`/socket.io`): the handshake is rejected unless the session belongs to an active user.
 Exports contain metadata, model output and human review history only — audio is never stored or exported. CSV cells starting with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'` before quoting so spreadsheet apps do not run them as formulas.
 
@@ -196,11 +486,12 @@ These are reasoned starting values, checked for sensitivity on the small public 
 
 ## What has and has not been run (be aware)
 
-- **Unit tests:** `tests/test_core.py` includes urgency, audio, database (users, consents, cases, reviews, audit, dashboard, password change/reset, deactivate/reactivate), validation metric helpers, login rate limiter, export formatting and Flask API tests (auth, CSRF, 403 role checks and supervisor/admin boundary, rate-limit 429, password change, user management, save/review/audit, exports). Run with `python -m unittest discover -s tests -p "test_core.py" -v`. API tests need Flask installed.
+- **Unit tests:** `tests/test_core.py` includes urgency, audio, database (users, consents, cases, reviews, audit filtering/counts/options, dashboard, password change/reset, deactivate/reactivate), validation metric helpers, login rate limiter, export formatting, backup/restore round-trip and CLI validation, and Flask API tests (auth, CSRF, secure session-cookie flags, trusted-proxy headers, 403 role checks and supervisor/admin boundary, rate-limit 429, password change, user management, audit filters + 400 validation, save/review/audit, exports). Run with `python -m unittest discover -s tests -p "test_core.py" -v`. API tests need Flask installed.
 - **End-to-end smoke test:** `tests/smoke_test.py` logs in, sends a synthetic 6 s tone to `/analyse` and checks the result shape.
 - **RAVDESS evaluation:** `evaluation/ravdess_results.md` was produced by running `evaluate_ravdess.py` on 140 clips (see Evaluation above).
 - **Regional-language validation:** `evaluation/validation_results.md` was produced by running `validate_urgency.py` on 108 public clips (see Validation above). It covers small acted Hindi/Urdu, weak-tagged Hindi narration, neutral Marathi read speech and mixed-tone Indian English. It is **not** real call data, and it found weak acted Hindi/Urdu accuracy, false alarms on neutral Marathi, and a confidence flag that did not warn on the acted Hindi/Urdu errors.
-- **Real browser session:** please verify login, consent, live recording, save, reviewing, export buttons, password change, the Users page (create, deactivate/reactivate, reset password), the audit page and logout manually in Chrome/Edge on your machine.
+- **Real browser session:** please verify login, consent, live recording, save, reviewing, export buttons, password change, the Users page (create, deactivate/reactivate, reset password), the audit page **including its user/action/date filters**, and logout manually in Chrome/Edge on your machine.
+- **Deployment guide:** the nginx/TLS/systemd/Ubuntu steps and backup cron example are documented examples that have **not** been run against a live nginx + certbot server from this Windows workstation. Secure-cookie config, trusted-proxy headers, audit filters and backup/restore are covered by automated tests; verify the server-specific steps on the target machine before relying on them.
 - The FunASR call (`AutoModel.generate` with a NumPy array, `labels`/`scores` keys) follows the documented emotion2vec+ usage; if the array input fails, the code falls back to a temporary WAV automatically.
 - The exact English label strings from FunASR were not observed; the mapper is covered by unit tests for the expected formats.
 - Accuracy figures exist for RAVDESS (acted studio English) and the small public validation set above. Accuracy on **real Hindi, Marathi, Indian-accent or phone-quality cybercrime calls has not been measured**, and some neutral Marathi read clips were falsely flagged.

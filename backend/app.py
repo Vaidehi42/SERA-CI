@@ -14,6 +14,7 @@ import time
 
 from flask import Flask, g, jsonify, request, send_from_directory, session
 from flask_socketio import SocketIO, emit
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 import audio_utils
 import config
@@ -65,6 +66,13 @@ app.config["PERMANENT_SESSION_LIFETIME"] = datetime.timedelta(hours=config.SESSI
 # cors_allowed_origins=None => same-origin only (no wildcard CORS). The page is served by this same server.
 socketio = SocketIO(app, async_mode="threading", cors_allowed_origins=None,
                     max_http_buffer_size=2 * 1024 * 1024)
+# When deployed behind one trusted HTTPS reverse proxy, honour its forwarded
+# client IP / scheme / host headers. Leave off for direct local use.
+if config.TRUST_PROXY:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+if not config.COOKIE_SECURE and config.HOST not in ("127.0.0.1", "localhost", "::1"):
+    log.warning("SERA_COOKIE_SECURE is off while binding to %s; serve behind HTTPS "
+                "and set SERA_COOKIE_SECURE=1 outside localhost.", config.HOST)
 
 model = EmotionModel()
 _model_error = None
@@ -389,7 +397,30 @@ def api_audit():
         limit = int(request.args.get("limit", 200))
     except (TypeError, ValueError):
         limit = 200
-    return jsonify({"events": database.list_audit(limit)})
+    limit = max(1, min(limit, 1000))
+    username = (request.args.get("user") or request.args.get("username") or "").strip()
+    action = (request.args.get("action") or "").strip()
+    date_from = (request.args.get("from") or "").strip()
+    date_to = (request.args.get("to") or "").strip()
+    filters = {
+        "username": username or None,
+        "action": action or None,
+        "date_from": date_from or None,
+        "date_to": date_to or None,
+    }
+    try:
+        events = database.list_audit(limit, **filters)
+        total = database.count_audit(**filters)
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({
+        "events": events,
+        "total": total,
+        "limit": limit,
+        "filters": {"user": username, "action": action,
+                    "from": date_from, "to": date_to},
+        "options": database.audit_filter_options(),
+    })
 
 
 # ------------------------------------------------------ user management ---

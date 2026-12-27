@@ -8,6 +8,7 @@ Model/ffmpeg end-to-end check:  python tests/smoke_test.py  (needs the server ru
 import io
 import json
 import os
+import sqlite3
 import sys
 import tempfile
 import unittest
@@ -20,6 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import numpy as np
 
 import audio_utils
+import backup as backup_tool
 import config
 import database
 import emotion_model
@@ -622,6 +624,50 @@ class Database(unittest.TestCase):
         self.assertEqual(recent[high["caseId"]]["effectiveUrgency"], "Low")
         self.assertEqual(recent[high["caseId"]]["urgency"], "High")
 
+    def test_audit_filters_by_user_action_and_date(self):
+        database.audit_event(self.officer_id, "case_saved", case_id="SERA-2026-A1B2C3",
+                             detail={"source": "Uploaded"})
+        database.audit_event(self.supervisor_id, "review_override", case_id="SERA-2026-A1B2C3",
+                             detail={"from": "Medium", "to": "High", "note": "priority"})
+        with database.db_conn() as conn:
+            conn.execute("UPDATE audit_log SET ts = ?", ("2020-01-01T00:00:00+00:00",))
+            conn.execute("UPDATE audit_log SET ts = ? WHERE action = ?",
+                         ("2022-05-15T23:59:59+00:00", "case_saved"))
+            conn.execute("UPDATE audit_log SET ts = ? WHERE action = ?",
+                         ("2022-06-01T00:00:00+00:00", "review_override"))
+
+        officer_events = database.list_audit(100, username="OFFICER1")
+        self.assertEqual(officer_events[0]["action"], "case_saved")
+        self.assertTrue(all(e["username"] == "officer1" for e in officer_events))
+        self.assertEqual(database.count_audit(username="officer1"), len(officer_events))
+
+        saved = database.list_audit(100, action="case_saved")
+        self.assertEqual([e["action"] for e in saved], ["case_saved"])
+        self.assertEqual(saved[0]["caseId"], "SERA-2026-A1B2C3")
+        self.assertEqual(database.count_audit(action="case_saved"), 1)
+
+        # Dates are inclusive whole UTC days.
+        day = database.list_audit(100, date_from="2022-05-15", date_to="2022-05-15")
+        self.assertEqual([e["action"] for e in day], ["case_saved"])
+        self.assertEqual(database.count_audit(date_from="2022-05-15", date_to="2022-05-15"), 1)
+        june = database.list_audit(100, date_from="2022-05-16")
+        self.assertEqual([e["action"] for e in june], ["review_override"])
+        combined = database.list_audit(100, username="officer1", action="case_saved",
+                                       date_from="2022-05-15", date_to="2022-05-15")
+        self.assertEqual(len(combined), 1)
+
+        options = database.audit_filter_options()
+        self.assertIn("officer1", options["users"])
+        self.assertIn("case_saved", options["actions"])
+        self.assertIn("review_override", options["actions"])
+
+        with self.assertRaises(ValueError):
+            database.list_audit(10, date_from="2022/05/15")
+        with self.assertRaises(ValueError):
+            database.list_audit(10, date_from="2022-02-30")
+        with self.assertRaises(ValueError):
+            database.count_audit(date_from="2022-06-01", date_to="2022-05-01")
+
 
 try:
     import flask  # noqa: F401
@@ -924,6 +970,188 @@ class Api(unittest.TestCase):
         deactivated = next(e for e in events if e["action"] == "user_deactivated")
         self.assertEqual(deactivated["username"], "admin1")
         self.assertEqual(deactivated["detail"]["username"], "new_officer")
+
+    def test_safe_session_cookie_settings(self):
+        self.assertTrue(backend_app.app.config["SESSION_COOKIE_HTTPONLY"])
+        self.assertEqual(backend_app.app.config["SESSION_COOKIE_SAMESITE"], "Lax")
+        self.assertEqual(backend_app.app.config["SESSION_COOKIE_SECURE"], config.COOKIE_SECURE)
+        old = backend_app.app.config["SESSION_COOKIE_SECURE"]
+        backend_app.app.config["SESSION_COOKIE_SECURE"] = True
+        try:
+            res = self.client.post("/api/login", json={"username": "off1", "password": "secretpass2"})
+            self.assertEqual(res.status_code, 200)
+            cookie = res.headers.get("Set-Cookie", "")
+            self.assertIn("HttpOnly", cookie)
+            self.assertIn("Secure", cookie)
+            self.assertIn("SameSite=Lax", cookie)
+        finally:
+            backend_app.app.config["SESSION_COOKIE_SECURE"] = old
+
+    def test_audit_log_filters_and_validation(self):
+        self._login("admin1", "secretpass1")
+        off = database.get_user_by_username("off1")
+        adm = database.get_user_by_username("admin1")
+        database.audit_event(off["id"], "case_saved", case_id="SERA-2026-A1B2C3",
+                             detail={"source": "Uploaded"})
+        database.audit_event(adm["id"], "review_override", case_id="SERA-2026-A1B2C3",
+                             detail={"from": "Medium", "to": "High", "note": "checked"})
+        with database.db_conn() as conn:
+            conn.execute("UPDATE audit_log SET ts = ?", ("2020-01-01T00:00:00+00:00",))
+            conn.execute("UPDATE audit_log SET ts = ? WHERE action = ?",
+                         ("2022-05-15T12:00:00+00:00", "case_saved"))
+            conn.execute("UPDATE audit_log SET ts = ? WHERE action = ?",
+                         ("2022-06-01T08:00:00+00:00", "review_override"))
+
+        res = self.client.get("/api/audit?user=off1")
+        self.assertEqual(res.status_code, 200)
+        data = res.get_json()
+        self.assertTrue(data["events"])
+        self.assertTrue(all(e["username"] == "off1" for e in data["events"]))
+        self.assertEqual(data["total"], len(data["events"]))
+        self.assertEqual(data["filters"]["user"], "off1")
+        self.assertIn("off1", data["options"]["users"])
+        self.assertIn("case_saved", data["options"]["actions"])
+
+        data = self.client.get(
+            "/api/audit?action=case_saved&from=2022-05-15&to=2022-05-15").get_json()
+        self.assertEqual([e["action"] for e in data["events"]], ["case_saved"])
+        self.assertEqual(data["total"], 1)
+        self.assertEqual(data["filters"], {"user": "", "action": "case_saved",
+                                           "from": "2022-05-15", "to": "2022-05-15"})
+
+        data = self.client.get(
+            "/api/audit?user=admin1&action=review_override&from=2022-06-01&to=2022-06-02"
+        ).get_json()
+        self.assertEqual([e["action"] for e in data["events"]], ["review_override"])
+
+        data = self.client.get("/api/audit?limit=1").get_json()
+        self.assertEqual(len(data["events"]), 1)
+        self.assertGreater(data["total"], 1)
+        self.assertEqual(data["limit"], 1)
+
+        self.assertEqual(self.client.get("/api/audit?from=2022/05/15").status_code, 400)
+        self.assertEqual(self.client.get("/api/audit?to=not-a-date").status_code, 400)
+        self.assertEqual(self.client.get("/api/audit?from=2022-06-02&to=2022-06-01").status_code, 400)
+
+    def test_trusted_proxy_headers_when_enabled(self):
+        import subprocess
+        backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "backend"))
+        env = os.environ.copy()
+        env.update({
+            "SERA_TRUST_PROXY": "1",
+            "SERA_SECRET_KEY": "test-secret",
+            "SERA_DATA_DIR": self._tmp.name,
+            "SERA_DB": os.path.join(self._tmp.name, "proxy-test.sqlite3"),
+        })
+        code = (
+            "import json; import app; from flask import request; "
+            "app.app.add_url_rule('/_probe', 'probe', lambda: json.dumps({"
+            "'remote': request.remote_addr, 'secure': request.is_secure, 'host': request.host})); "
+            "c = app.app.test_client(); "
+            "r = c.get('/_probe', headers={'X-Forwarded-For': '203.0.113.9', "
+            "'X-Forwarded-Proto': 'https', 'X-Forwarded-Host': 'sera.example.org'}); "
+            "print(r.get_data(as_text=True))"
+        )
+        proc = subprocess.run([sys.executable, "-c", code], cwd=backend_dir, env=env,
+                              capture_output=True, text=True, timeout=60)
+        self.assertEqual(proc.returncode, 0, proc.stderr)
+        probe = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertEqual(probe["remote"], "203.0.113.9")
+        self.assertTrue(probe["secure"])
+        self.assertEqual(probe["host"], "sera.example.org")
+
+
+class BackupTools(unittest.TestCase):
+    def setUp(self):
+        self._tmp = tempfile.TemporaryDirectory()
+        self._old_db = config.DB_PATH
+        config.DB_PATH = os.path.join(self._tmp.name, "sera-backup.sqlite3")
+        database.init_db()
+        self.user_id = database.create_user("officer1", "secretpass1")
+        self.case1 = sample_case(case_id="SERA-2026-AAAAAA", urgency="Low",
+                                 dominant="neu", label="Neutral")
+        database.save_case(self.user_id, self.case1)
+
+    def tearDown(self):
+        config.DB_PATH = self._old_db
+        self._tmp.cleanup()
+
+    def test_backup_and_restore_roundtrip(self):
+        old_data_dir = config.DATA_DIR
+        config.DATA_DIR = os.path.join(self._tmp.name, "data")
+        try:
+            made = backup_tool.backup_database()
+        finally:
+            config.DATA_DIR = old_data_dir
+        backup_path = made["path"]
+        self.assertTrue(os.path.isfile(backup_path))
+        self.assertEqual(os.path.dirname(backup_path),
+                         os.path.join(self._tmp.name, "data", "backups"))
+        self.assertGreater(made["bytes"], 0)
+        backup_tool.verify_database(backup_path)
+        with self.assertRaises(FileExistsError):
+            backup_tool.backup_database(out_path=backup_path)
+
+        case2 = sample_case(case_id="SERA-2026-CCCCCC", urgency="Low",
+                            dominant="neu", label="Neutral")
+        database.save_case(self.user_id, case2)
+        self.assertIsNotNone(database.get_case(case2["caseId"]))
+
+        with self.assertRaises(PermissionError):
+            backup_tool.restore_database(backup_path, config.DB_PATH)
+        self.assertIsNotNone(database.get_case(case2["caseId"]))
+
+        restored = backup_tool.restore_database(backup_path, config.DB_PATH, yes=True)
+        self.assertEqual(restored["path"], os.path.abspath(config.DB_PATH))
+        self.assertTrue(restored["safetyBackup"] and os.path.isfile(restored["safetyBackup"]))
+        self.assertIsNotNone(database.get_case(self.case1["caseId"]))
+        self.assertIsNone(database.get_case(case2["caseId"]))
+        conn = sqlite3.connect(restored["safetyBackup"])
+        try:
+            row = conn.execute("SELECT 1 FROM cases WHERE id = ?", (case2["caseId"],)).fetchone()
+            self.assertIsNotNone(row)
+        finally:
+            conn.close()
+
+    def test_backup_validation_and_cli(self):
+        missing = os.path.join(self._tmp.name, "missing.sqlite3")
+        with self.assertRaises(FileNotFoundError):
+            backup_tool.backup_database(missing)
+
+        bad = os.path.join(self._tmp.name, "not-a-db.sqlite3")
+        with open(bad, "w", encoding="utf-8") as f:
+            f.write("not a database")
+        with self.assertRaises(ValueError):
+            backup_tool.verify_database(bad)
+        with self.assertRaises(ValueError):
+            backup_tool.restore_database(bad, config.DB_PATH, yes=True)
+
+        empty = os.path.join(self._tmp.name, "empty.sqlite3")
+        conn = sqlite3.connect(empty)
+        try:
+            conn.execute("CREATE TABLE unrelated (id INTEGER)")
+            conn.commit()
+        finally:
+            conn.close()
+        with self.assertRaises(ValueError):
+            backup_tool.restore_database(empty, config.DB_PATH, yes=True)
+        with self.assertRaises(ValueError):
+            backup_tool.restore_database(config.DB_PATH, config.DB_PATH, yes=True)
+
+        out = os.path.join(self._tmp.name, "cli-backup.sqlite3")
+        with mock.patch("sys.stdout", new=io.StringIO()):
+            self.assertEqual(backup_tool.main(["backup", "--db", config.DB_PATH, "--out", out]), 0)
+        self.assertTrue(os.path.isfile(out))
+        target = os.path.join(self._tmp.name, "restored.sqlite3")
+        with mock.patch("sys.stdout", new=io.StringIO()):
+            self.assertEqual(
+                backup_tool.main(["restore", out, "--db", target, "--yes"]), 0)
+        backup_tool.verify_database(target)
+        with mock.patch("sys.stderr", new=io.StringIO()):
+            self.assertEqual(backup_tool.main(["restore", out, "--db", target]), 1)
+        with mock.patch("sys.stderr", new=io.StringIO()):
+            self.assertEqual(
+                backup_tool.main(["backup", "--db", missing, "--out", out + "-2"]), 1)
 
 
 if __name__ == "__main__":

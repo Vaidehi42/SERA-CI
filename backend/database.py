@@ -93,6 +93,8 @@ CREATE INDEX IF NOT EXISTS idx_cases_created ON cases(created_at);
 CREATE INDEX IF NOT EXISTS idx_reviews_case ON reviews(case_id);
 CREATE INDEX IF NOT EXISTS idx_consents_user ON consents(user_id);
 CREATE INDEX IF NOT EXISTS idx_audit_ts ON audit_log(ts);
+CREATE INDEX IF NOT EXISTS idx_audit_user ON audit_log(user_id);
+CREATE INDEX IF NOT EXISTS idx_audit_action ON audit_log(action);
 """
 
 
@@ -304,13 +306,54 @@ def audit_event(user_id, action, case_id=None, detail=None):
         log_audit(conn, user_id, action, case_id=case_id, detail=detail)
 
 
-def list_audit(limit=200):
+def _parse_audit_date(value, label):
+    if value is None or str(value).strip() == "":
+        return None
+    if isinstance(value, datetime.datetime):
+        return value.date()
+    if isinstance(value, datetime.date):
+        return value
+    text = str(value).strip()
+    if len(text) != 10:
+        raise ValueError("%s date must be YYYY-MM-DD." % label)
+    try:
+        return datetime.date.fromisoformat(text)
+    except ValueError:
+        raise ValueError("%s date must be YYYY-MM-DD." % label)
+
+
+def _audit_filter_sql(username=None, action=None, date_from=None, date_to=None):
+    clauses, params = [], []
+    username = (username or "").strip()
+    action = (action or "").strip()
+    if username:
+        clauses.append("u.username = ? COLLATE NOCASE")
+        params.append(username)
+    if action:
+        clauses.append("a.action = ?")
+        params.append(action)
+    start = _parse_audit_date(date_from, "From")
+    end = _parse_audit_date(date_to, "To")
+    if start and end and start > end:
+        raise ValueError("From date must be on or before To date.")
+    if start:
+        clauses.append("a.ts >= ?")
+        params.append(start.isoformat() + "T00:00:00")
+    if end:
+        clauses.append("a.ts < ?")
+        params.append((end + datetime.timedelta(days=1)).isoformat() + "T00:00:00")
+    where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+    return where, params
+
+
+def list_audit(limit=200, username=None, action=None, date_from=None, date_to=None):
     limit = max(1, min(int(limit), 1000))
+    where, params = _audit_filter_sql(username, action, date_from, date_to)
     with db_conn() as conn:
         rows = conn.execute(
             "SELECT a.id, a.ts, a.user_id, u.username, a.action, a.case_id, a.detail_json "
-            "FROM audit_log a LEFT JOIN users u ON u.id = a.user_id "
-            "ORDER BY a.id DESC LIMIT ?", (limit,)
+            "FROM audit_log a LEFT JOIN users u ON u.id = a.user_id" + where +
+            " ORDER BY a.id DESC LIMIT ?", tuple(params) + (limit,)
         ).fetchall()
     out = []
     for r in rows:
@@ -324,6 +367,26 @@ def list_audit(limit=200):
             "caseId": r["case_id"], "detail": detail,
         })
     return out
+
+
+def count_audit(username=None, action=None, date_from=None, date_to=None):
+    where, params = _audit_filter_sql(username, action, date_from, date_to)
+    with db_conn() as conn:
+        row = conn.execute(
+            "SELECT COUNT(*) AS n FROM audit_log a LEFT JOIN users u ON u.id = a.user_id" + where,
+            tuple(params),
+        ).fetchone()
+    return int(row["n"])
+
+
+def audit_filter_options():
+    """Usernames and action types available for the audit-log filter controls."""
+    with db_conn() as conn:
+        users = [r["username"] for r in conn.execute(
+            "SELECT username FROM users ORDER BY username COLLATE NOCASE")]
+        actions = [r["action"] for r in conn.execute(
+            "SELECT DISTINCT action FROM audit_log ORDER BY action")]
+    return {"users": users, "actions": actions}
 
 
 def record_consent(user_id, context):

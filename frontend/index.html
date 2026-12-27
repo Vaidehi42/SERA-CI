@@ -227,6 +227,10 @@ tbody tr:last-child td{border-bottom:none}
 .save-row{display:flex;justify-content:flex-end;margin-top:8px}
 .chart-small{position:relative;height:280px;width:100%}
 .history-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.audit-filters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:0 16px;align-items:end;margin-bottom:4px}
+.audit-filters .field{margin-bottom:16px}
+.audit-filter-actions{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.audit-count{margin-bottom:2px}
 .history-actions{display:flex;gap:10px;flex-wrap:wrap}
 .history-count{color:var(--muted);font-size:.95rem}
 .empty-state{text-align:center;padding:70px 20px}
@@ -278,6 +282,8 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
   .results-top,.results-bottom{grid-template-columns:1fr}
   .consent{grid-template-columns:auto 1fr}
   .consent .btn{grid-column:1/-1;justify-self:start}
+  .audit-filters{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .audit-filter-actions{grid-column:1/-1}
 }
 @media (max-width:768px){
   :root{--nav-h:62px}
@@ -287,7 +293,7 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
   .nav-links.open{opacity:1;visibility:visible;transform:none}
   .nav-links a{padding:14px 12px}
   .nav-links a::after{left:12px;right:12px}
-  .grid-2,.grid-3,.grid-4,.results-top,.results-bottom,.pros-cons,.review-grid,.user-form-grid{grid-template-columns:1fr}
+  .grid-2,.grid-3,.grid-4,.results-top,.results-bottom,.pros-cons,.review-grid,.user-form-grid,.audit-filters{grid-template-columns:1fr}
   .nav-user .nav-user-name,.nav-user .badge{display:none}
   .nav-user{gap:6px}
   .nav-user .btn-sm{padding:8px 10px}
@@ -636,10 +642,37 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
       <p>Account events, consent acknowledgements, analyses saved, and human confirmation or override decisions. Visible to supervisors and admins only. Audio is never recorded in the log.</p>
     </div>
     <div class="glass card">
-      <div class="history-toolbar">
+      <form id="audit-filters" class="audit-filters" novalidate>
+        <div class="field">
+          <label for="audit-filter-user">User</label>
+          <select id="audit-filter-user">
+            <option value="">All users</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="audit-filter-action">Action type</label>
+          <select id="audit-filter-action">
+            <option value="">All actions</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="audit-filter-from">From (UTC)</label>
+          <input id="audit-filter-from" type="date">
+        </div>
+        <div class="field">
+          <label for="audit-filter-to">To (UTC)</label>
+          <input id="audit-filter-to" type="date">
+        </div>
+        <div class="audit-filter-actions">
+          <button class="btn btn-primary btn-sm" type="submit"><i class="fa-solid fa-filter"></i> Apply</button>
+          <button class="btn btn-ghost btn-sm" id="audit-filter-clear" type="button"><i class="fa-solid fa-xmark"></i> Clear</button>
+        </div>
+      </form>
+      <div class="history-toolbar audit-count">
         <span class="history-count" id="audit-count">0 events</span>
         <button class="btn btn-ghost btn-sm" id="refresh-audit" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
       </div>
+      <div class="alert" id="audit-error" role="alert" hidden style="margin:0 0 18px"><i class="fa-solid fa-circle-info"></i><span></span></div>
       <div id="audit-wrap" class="table-wrap" hidden>
         <table>
           <thead><tr><th>Time</th><th>User</th><th>Action</th><th>Case</th><th>Detail</th></tr></thead>
@@ -843,7 +876,7 @@ function hideError(sel) { const box = $(sel); if (box) box.hidden = true; }
 
 /* ---------- Auth + API wrapper ---------- */
 let currentUser = null, csrfToken = null, liveConsentAt = null;
-let dashboardData = null, historyCases = [], auditEvents = [], usersList = [], currentReportCase = null, resetPasswordUser = null;
+let dashboardData = null, historyCases = [], auditEvents = [], auditTotal = 0, auditOptions = {users: [], actions: []}, usersList = [], currentReportCase = null, resetPasswordUser = null;
 class ApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
 async function api(url, opts = {}) {
   const method = opts.method || 'GET';
@@ -1503,13 +1536,14 @@ $('#reset-password-form').addEventListener('submit', e => { e.preventDefault(); 
 
 /* ---------- Audit log (supervisor / admin) ---------- */
 const AUDIT_LABELS = {
-  login: 'Signed in', login_failed: 'Failed sign-in', logout: 'Signed out',
-  consent_given: 'Consent acknowledged', analysis_run: 'Audio analysed',
-  case_saved: 'Case saved', review_confirm: 'Urgency confirmed',
-  review_override: 'Urgency overridden', user_created: 'User created',
-  password_changed: 'Password changed', password_change_failed: 'Password change failed',
-  password_reset: 'Password reset', user_deactivated: 'User deactivated',
-  user_reactivated: 'User reactivated'
+  login: 'Signed in', login_failed: 'Failed sign-in', login_blocked: 'Sign-in blocked (rate limit)',
+  logout: 'Signed out', consent_given: 'Consent acknowledged',
+  analysis_run: 'Audio analysed', case_saved: 'Case saved',
+  review_confirm: 'Urgency confirmed', review_override: 'Urgency overridden',
+  cases_exported: 'Cases exported', case_exported: 'Case report exported',
+  user_created: 'User created', password_changed: 'Password changed',
+  password_change_failed: 'Password change failed', password_reset: 'Password reset',
+  user_deactivated: 'User deactivated', user_reactivated: 'User reactivated'
 };
 function auditDetail(ev){
   const d=ev.detail||{};
@@ -1521,21 +1555,62 @@ function auditDetail(ev){
   if(ev.action==='analysis_run') return `${d.source||''} · ${d.duration != null ? d.duration + 's' : ''} · urgency ${d.urgency||'–'} · ${d.windowsAnalysed != null ? d.windowsAnalysed + ' window(s)' : ''}`;
   if(ev.action==='case_saved') return `${d.source||''} · urgency ${d.urgency||'–'} (score ${d.urgencyScore != null ? d.urgencyScore : '–'})`;
   if(ev.action==='login_failed') return 'username: ' + (d.username||'');
+  if(ev.action==='login_blocked') return `username: ${d.username||''} · retry after ${d.retryAfter != null ? d.retryAfter + 's' : '–'}`;
+  if(ev.action==='cases_exported') return `${d.count != null ? d.count + ' case(s)' : ''}${d.format ? ' · ' + d.format : ''}`;
+  if(ev.action==='case_exported') return d.format || '';
   if(ev.action==='user_created') return `username: ${d.username||''} · role ${d.role||''}`;
   if(ev.action==='password_reset'||ev.action==='user_deactivated'||ev.action==='user_reactivated') return 'target username: ' + (d.username||'');
   if(ev.action==='password_changed') return d.self ? 'Changed own password' : '';
   if(ev.action==='password_change_failed') return d.reason || 'Current password did not match';
   return Object.keys(d).length ? JSON.stringify(d) : '';
 }
+function populateAuditFilterOptions(options){
+  const userSel = $('#audit-filter-user'), actionSel = $('#audit-filter-action');
+  const curUser = userSel.value, curAction = actionSel.value;
+  const users = (options && options.users) || [];
+  const actions = (options && options.actions) || [];
+  userSel.innerHTML = '<option value="">All users</option>' + users.map(u => `<option value="${esc(u)}">${esc(u)}</option>`).join('');
+  actionSel.innerHTML = '<option value="">All actions</option>' + actions.map(a => `<option value="${esc(a)}">${esc(AUDIT_LABELS[a] || a)}</option>`).join('');
+  if (curUser && users.includes(curUser)) userSel.value = curUser;
+  if (curAction && actions.includes(curAction)) actionSel.value = curAction;
+}
 async function loadAudit(){
   if(!canAudit()) return;
-  try { const data = await api('/api/audit?limit=200'); auditEvents = data.events || []; }
-  catch(e){ if(e.status!==401) toast(e.message); return; }
-  $('#audit-count').textContent = auditEvents.length + (auditEvents.length===1?' event':' events');
+  hideError('#audit-error');
+  const user = $('#audit-filter-user').value;
+  const action = $('#audit-filter-action').value;
+  const from = $('#audit-filter-from').value;
+  const to = $('#audit-filter-to').value;
+  const qs = new URLSearchParams({ limit: '200' });
+  if (user) qs.set('user', user);
+  if (action) qs.set('action', action);
+  if (from) qs.set('from', from);
+  if (to) qs.set('to', to);
+  let data;
+  try { data = await api('/api/audit?' + qs.toString()); }
+  catch(e){ if(e.status!==401) showError('#audit-error', e.message || 'Could not load audit log.'); return; }
+  auditEvents = data.events || [];
+  auditTotal = data.total != null ? data.total : auditEvents.length;
+  auditOptions = data.options || {users: [], actions: []};
+  populateAuditFilterOptions(auditOptions);
+  const shown = auditEvents.length, total = auditTotal;
+  $('#audit-count').textContent = shown < total
+    ? `Showing latest ${shown} of ${total} event${total===1?'':'s'}`
+    : `${total} event${total===1?'':'s'}`;
+  const filtered = !!(user || action || from || to);
+  const emptyP = $('#audit-empty p');
+  if (emptyP) emptyP.textContent = filtered ? 'No audit events match these filters.' : 'No audit events yet.';
   $('#audit-empty').hidden = auditEvents.length>0; $('#audit-wrap').hidden = auditEvents.length===0;
   $('#audit-body').innerHTML = auditEvents.map(ev=>`<tr><td class="mono">${esc(fmtDate(ev.ts))}</td><td>${esc(ev.username||'—')}</td><td>${esc(AUDIT_LABELS[ev.action]||ev.action)}</td><td class="mono">${esc(ev.caseId||'—')}</td><td style="white-space:normal;min-width:240px">${esc(auditDetail(ev))}</td></tr>`).join('');
 }
 $('#refresh-audit').addEventListener('click',()=>loadAudit());
+$('#audit-filters').addEventListener('submit', e => { e.preventDefault(); loadAudit(); });
+$('#audit-filter-clear').addEventListener('click', () => {
+  $('#audit-filters').reset();
+  populateAuditFilterOptions(auditOptions);
+  hideError('#audit-error');
+  loadAudit();
+});
 
 /* ---------- Page link clicks + boot ---------- */
 document.addEventListener('click', e => {

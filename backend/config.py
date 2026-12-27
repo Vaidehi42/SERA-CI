@@ -99,6 +99,11 @@ DB_PATH = os.environ.get("SERA_DB", os.path.join(DATA_DIR, "sera.sqlite3"))
 SESSION_HOURS = int(os.environ.get("SERA_SESSION_HOURS", "8"))
 # Set to "1" when serving over HTTPS so the session cookie is Secure.
 COOKIE_SECURE = os.environ.get("SERA_COOKIE_SECURE", "0") == "1"
+# Set to "1" only when one trusted reverse proxy (e.g. nginx) sits in front and
+# sets X-Forwarded-For / X-Forwarded-Proto / X-Forwarded-Host. This lets the app
+# see the real client IP for login rate limiting and know the request was HTTPS.
+# Never enable it when clients can reach the backend directly.
+TRUST_PROXY = os.environ.get("SERA_TRUST_PROXY", "0") == "1"
 
 # ------------------------------------------------ login rate limiting ----
 # After LOGIN_MAX_FAILURES wrong passwords for one username inside

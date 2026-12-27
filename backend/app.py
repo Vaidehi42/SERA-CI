@@ -22,6 +22,7 @@ import database
 import exporting
 import pipeline
 import rate_limit
+import transcription
 import urgency
 from emotion_model import EmotionModel, SHORT
 
@@ -178,7 +179,8 @@ def static_files(name):
 def health():
     return jsonify({"ok": True, "model": config.MODEL_ID, "modelLoaded": model.loaded,
                     "modelError": _model_error, "windowSeconds": config.WINDOW_S,
-                    "hopSeconds": config.HOP_S})
+                    "hopSeconds": config.HOP_S,
+                    "transcription": transcription.get_transcriber().status()})
 
 
 @app.get("/config")
@@ -187,7 +189,8 @@ def public_config():
     return jsonify({"windowSeconds": config.WINDOW_S, "hopSeconds": config.HOP_S,
                     "sampleRate": config.SAMPLE_RATE, "maxUploadMB": config.MAX_UPLOAD_MB,
                     "allowedExtensions": sorted(config.ALLOWED_EXTENSIONS),
-                    "thresholds": {"high": config.HIGH_THRESHOLD, "medium": config.MEDIUM_THRESHOLD}})
+                    "thresholds": {"high": config.HIGH_THRESHOLD, "medium": config.MEDIUM_THRESHOLD},
+                    "transcriptionEnabled": config.TRANSCRIPTION_ENABLED})
 
 
 # ------------------------------------------------------------------- auth ---
@@ -311,7 +314,8 @@ def analyse():
         g.user["id"], "analysis_run", case_id=result.get("caseId"),
         detail={"source": source, "duration": result.get("duration"),
                 "windowsAnalysed": result.get("windowsAnalysed"),
-                "urgency": result.get("urgency")},
+                "urgency": result.get("urgency"),
+                "keywordConcern": (result.get("keywordCue") or {}).get("concern")},
     )
     return jsonify(result)
 
@@ -497,6 +501,23 @@ def api_reset_user_password(username):
 # ------------------------------------------------------------------ live ---
 # Per-connection state: recent risks so urgency is sustained across windows.
 _sessions = {}
+_live_asr_queue = None
+
+
+def _emit_live_keyword(sid, seq, cue):
+    try:
+        socketio.emit("keyword_result", {"seq": seq, "keywordCue": cue}, to=sid)
+    except Exception:  # noqa: BLE001 - a dropped live connection must not kill the worker
+        log.exception("Could not emit live keyword result")
+
+
+def live_keyword_queue():
+    """Single bounded background ASR worker; created lazily so emotion latency is unaffected."""
+    global _live_asr_queue
+    if _live_asr_queue is None:
+        _live_asr_queue = transcription.LiveTranscriptionQueue(
+            _emit_live_keyword, max_pending=config.TRANSCRIPTION_LIVE_QUEUE)
+    return _live_asr_queue
 
 
 @socketio.on("connect")
@@ -507,7 +528,8 @@ def on_connect():
         return False
     _sessions[request.sid] = {"risks": [], "count": 0, "userId": user["id"]}
     emit("ready", {"windowSeconds": config.WINDOW_S, "hopSeconds": config.HOP_S,
-                   "modelLoaded": model.loaded, "user": user["username"]})
+                   "modelLoaded": model.loaded, "user": user["username"],
+                   "transcriptionEnabled": config.TRANSCRIPTION_ENABLED})
     return True
 
 
@@ -536,6 +558,7 @@ def on_audio_window(data):
     if not isinstance(wav, (bytes, bytearray)) or len(wav) > 400_000:
         emit("window_error", {"seq": seq, "error": "Invalid audio window."})
         return
+    window_samples = None
     try:
         samples = audio_utils.wav_bytes_to_samples(bytes(wav))
         wav = None
@@ -543,6 +566,8 @@ def on_audio_window(data):
             raise audio_utils.AudioError("Window too short.")
         ensure_model()
         probs, skip = pipeline.analyse_window(model, samples)
+        if not skip:
+            window_samples = samples
     except audio_utils.AudioError as e:
         emit("window_error", {"seq": seq, "error": str(e)})
         return
@@ -562,6 +587,8 @@ def on_audio_window(data):
     sustained = urgency.sustained_series(sess["risks"])[-1]
     level = urgency.capped_level(sustained, sess["count"])
     top, conf = pipeline.top_of(probs)
+    pending_cue = transcription.unavailable_cue(
+        "pending", enabled=config.TRANSCRIPTION_ENABLED, pending=True)
     emit("window_result", {
         "seq": seq, "skipped": False,
         "top": SHORT[top], "topLabel": pipeline.NAMES[top],
@@ -573,8 +600,12 @@ def on_audio_window(data):
         "urgencyScore": int(round(sustained)),
         "urgency": level,
         "windowsSoFar": sess["count"],
+        "keywordCue": pending_cue,
         "latencyMs": int((time.perf_counter() - t0) * 1000),
     })
+    # The optional ASR cue runs off the emotion path and arrives as a separate event.
+    if config.TRANSCRIPTION_ENABLED and window_samples is not None:
+        live_keyword_queue().submit(request.sid, seq, window_samples)
 
 
 if __name__ == "__main__":

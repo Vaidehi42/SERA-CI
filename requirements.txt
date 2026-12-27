@@ -6,3 +6,6 @@ funasr>=1.1.0
 modelscope>=1.14
 torch>=2.1
 torchaudio>=2.1
+# Optional transcription + keyword cue (backend/transcription.py):
+#   pip install -r requirements-transcription.txt
+# or disable it with SERA_TRANSCRIPTION=0.

@@ -20,6 +20,20 @@ MODEL_HUB = os.environ.get("SERA_MODEL_HUB", "ms")
 # Load the model when the server starts (True) or on the first request (False).
 PRELOAD_MODEL = os.environ.get("SERA_PRELOAD_MODEL", "1") == "1"
 
+# ------------------------------------------- optional transcription (ASR) ----
+# Supplementary keyword-cue layer in transcription.py. It is separate from the
+# acoustic urgency score. The Whisper model is lazy-loaded via Transformers;
+# if the optional stack/model is missing the emotion pipeline still works and
+# the keyword cue is reported as "Not assessed". Set SERA_TRANSCRIPTION=0 to
+# disable it explicitly (saves CPU/RAM and avoids downloading the ASR model).
+TRANSCRIPTION_ENABLED = os.environ.get("SERA_TRANSCRIPTION", "1") == "1"
+TRANSCRIPTION_MODEL = os.environ.get("SERA_ASR_MODEL", "openai/whisper-small")
+# Leave empty for automatic language detection; "hi"/"mr" can force a language.
+TRANSCRIPTION_LANGUAGE = os.environ.get("SERA_ASR_LANGUAGE", "").strip() or None
+# Live windows are transcribed by one background worker so the acoustic result
+# is not delayed; if ASR falls behind, only the newest windows are kept.
+TRANSCRIPTION_LIVE_QUEUE = int(os.environ.get("SERA_ASR_LIVE_QUEUE", "2"))
+
 # ---------------------------------------------------------------- audio ----
 SAMPLE_RATE = 16000                 # model input: 16 kHz mono
 FFMPEG_BIN = os.environ.get("SERA_FFMPEG", "ffmpeg")

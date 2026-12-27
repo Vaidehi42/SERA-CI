@@ -28,6 +28,7 @@ import emotion_model
 import exporting
 import pipeline
 import rate_limit
+import transcription
 import urgency
 import validate_urgency
 
@@ -444,6 +445,115 @@ def sample_case(case_id="SERA-2026-ABCDEF", urgency="High", dominant="fea",
     }
 
 
+class TranscriptionKeywordCue(unittest.TestCase):
+    def test_normalise_and_match_hindi_marathi_romanised(self):
+        self.assertEqual(transcription.normalise_text("  \u092e\u0926\u0926, \u0915\u0930\u094b!  "), "\u092e\u0926\u0926 \u0915\u0930\u094b")
+        self.assertTrue(transcription.match_keywords("\u092e\u0926\u0926 \u0915\u0930\u094b, \u092e\u0941\u091d\u0947 \u092c\u091a\u093e\u0913"))
+        self.assertTrue(transcription.match_keywords("\u0915\u0943\u092a\u092f\u093e \u092e\u0926\u0924 \u0915\u0930\u093e, \u092e\u0932\u093e \u0935\u093e\u091a\u0935\u093e"))
+        self.assertTrue(transcription.match_keywords("Please help me, police ko bulao"))
+        self.assertEqual(transcription.match_keywords(""), [])
+        self.assertEqual(transcription.match_keywords("the weather is nice today"), [])
+
+    def test_word_boundaries_prevent_partial_false_matches(self):
+        # "help" must not fire inside "helpful"; "dar" not inside "dard".
+        self.assertEqual(transcription.match_keywords("a helpful and wonderful day"), [])
+        self.assertEqual(transcription.match_keywords("dard ho raha hai"), [])
+
+    def test_cue_is_separate_yes_no_with_categories(self):
+        yes = transcription.cue_from_text("\u092e\u0941\u091d\u0947 \u092e\u0926\u0926 \u091a\u093e\u0939\u093f\u090f, \u0916\u0924\u0930\u093e \u0939\u0948")
+        self.assertTrue(yes["available"])
+        self.assertTrue(yes["concern"])
+        self.assertEqual(yes["label"], "Yes")
+        self.assertIn("help_pleading", yes["categories"])
+        self.assertIn("fear_panic", yes["categories"])
+        no = transcription.cue_from_text("weather report for tomorrow")
+        self.assertFalse(no["concern"])
+        self.assertEqual(no["label"], "No")
+        self.assertTrue(no["note"])
+
+    def test_disabled_transcriber_returns_unavailable_without_loading(self):
+        tr = transcription.Transcriber(enabled=False)
+        cue = tr.transcribe(np.ones(8000, dtype=np.float32))
+        self.assertFalse(cue["enabled"])
+        self.assertFalse(cue["available"])
+        self.assertEqual(cue["label"], "Not assessed")
+        self.assertEqual(cue["reason"], "disabled")
+        self.assertFalse(tr.loaded)
+
+    def test_transcription_failure_is_contained(self):
+        class Boom:
+            enabled = True
+            def transcribe(self, samples):
+                raise RuntimeError("model exploded")
+        cue = transcription.transcribe_window(np.ones(8000, dtype=np.float32), Boom())
+        self.assertFalse(cue["available"])
+        self.assertIn("RuntimeError", cue["error"])
+
+    def test_model_unavailable_is_graceful(self):
+        tr = transcription.Transcriber(enabled=True, model_name="not/a-real-model")
+        with mock.patch("transformers.WhisperProcessor.from_pretrained",
+                        side_effect=OSError("not cached")) as loader, \
+             mock.patch("transformers.WhisperForConditionalGeneration.from_pretrained",
+                        side_effect=OSError("not cached")):
+            cue = tr.transcribe(np.ones(16000, dtype=np.float32))
+        self.assertTrue(loader.called)
+        self.assertFalse(cue["available"])
+        self.assertEqual(cue["reason"], "model_unavailable")
+        self.assertIn("unavailable", cue["error"].lower())
+
+    def test_live_queue_bounds_pending_and_delivers_cue(self):
+        import threading
+        done = threading.Event()
+        seen = []
+
+        class Fake:
+            enabled = True
+            def transcribe(self, samples):
+                if len(seen) >= 0:
+                    return transcription.cue_from_text("help me")
+                return transcription.unavailable_cue("error")
+
+        def callback(sid, seq, cue):
+            seen.append((sid, seq, cue))
+            done.set()
+
+        q = transcription.LiveTranscriptionQueue(callback, max_pending=1, transcriber=Fake())
+        for seq in range(5):
+            q.submit("sid", seq, np.ones(160, dtype=np.float32))
+        self.assertTrue(done.wait(2.0))
+        self.assertTrue(seen)
+        self.assertLessEqual(q.max_pending, 1)
+        self.assertLessEqual(q.submitted, 5)
+        self.assertGreaterEqual(q.dropped + q.completed, 1)
+        self.assertTrue(all(cue["concern"] for _, _, cue in seen))
+
+    def test_pipeline_exposes_keyword_cue_without_changing_urgency(self):
+        high = probs(fearful=0.9, neutral=0.1)
+        fake_features = {"pitchVariationSemitones": None, "speakingRateProxy": None,
+                         "pauseCount": None, "pauseRatio": None, "voicedSeconds": 0.0,
+                         "validated": False}
+        audio = np.zeros(config.SAMPLE_RATE * 8, dtype=np.float32)
+        cue = transcription.cue_from_text("please help me")
+        with mock.patch.object(pipeline, "analyse_window", return_value=(high, None)), \
+             mock.patch.object(audio_utils, "measure_features", return_value=fake_features), \
+             mock.patch.object(pipeline, "keyword_cue_for_clip", return_value=cue):
+            with_cue = pipeline.analyse_samples(mock.Mock(), audio)
+        with mock.patch.object(pipeline, "analyse_window", return_value=(high, None)), \
+             mock.patch.object(audio_utils, "measure_features", return_value=fake_features), \
+             mock.patch.object(pipeline, "keyword_cue_for_clip",
+                               return_value=transcription.unavailable_cue("disabled", enabled=False)):
+            without_cue = pipeline.analyse_samples(mock.Mock(), audio)
+        self.assertEqual(with_cue["keywordCue"]["concern"], True)
+        self.assertEqual(without_cue["keywordCue"]["available"], False)
+        # The separate cue must never alter the acoustic urgency decision/score.
+        self.assertEqual(with_cue["urgency"], without_cue["urgency"])
+        self.assertEqual(with_cue["urgencyScore"], without_cue["urgencyScore"])
+        self.assertTrue(any("Keyword-based concern" in line for line in with_cue["indicators"]))
+        # Disabled/no-voice path still returns a schema-complete keywordCue.
+        self.assertIn("keywordCue", pipeline._empty_result(
+            "Uploaded", 0.1, [], urgency.assess([])))
+
+
 class Database(unittest.TestCase):
     def setUp(self):
         self._tmp = tempfile.TemporaryDirectory()
@@ -701,6 +811,14 @@ class Api(unittest.TestCase):
         res = self.client.post("/api/login", json={"username": username, "password": password})
         self.assertEqual(res.status_code, 200)
         return res.get_json()["csrf"]
+
+    def test_public_config_and_health_expose_transcription_toggle(self):
+        cfg = self.client.get("/config").get_json()
+        self.assertIn("transcriptionEnabled", cfg)
+        health = self.client.get("/health").get_json()
+        self.assertIn("transcription", health)
+        self.assertIn("enabled", health["transcription"])
+        self.assertIn("available", health["transcription"])
 
     def test_socketio_handlers_do_not_spawn_a_thread_per_event(self):
         # Regression guard for the live-performance memory growth: each event should

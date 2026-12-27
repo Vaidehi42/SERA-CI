@@ -11,6 +11,7 @@ import numpy as np
 
 import audio_utils
 import config
+import transcription
 import urgency
 from emotion_model import CANONICAL, SHORT
 
@@ -40,6 +41,17 @@ def analyse_window(model, window_samples):
         return None, "silent"
     # pad very short last windows to MIN so the model always gets enough context
     return model.predict(window_samples), None
+
+
+def keyword_cue_for_clip(samples, voiced):
+    """Supplementary ASR keyword cue for an uploaded/recorded clip (never raises)."""
+    if not config.TRANSCRIPTION_ENABLED:
+        return transcription.unavailable_cue("disabled", enabled=False)
+    if not voiced or samples is None or len(samples) == 0:
+        return transcription.unavailable_cue("no_speech", enabled=True)
+    if audio_utils.is_silent(samples):
+        return transcription.unavailable_cue("no_speech", enabled=True)
+    return transcription.transcribe_window(samples)
 
 
 def analyse_samples(model, samples, source="Uploaded"):
@@ -80,6 +92,10 @@ def analyse_samples(model, samples, source="Uploaded"):
 
     if not voiced_probs:
         return _empty_result(source, duration, timeline, assessment)
+
+    # Independent, supplementary signal: transcription + keyword cue. This is
+    # not combined into urgencyScore and failures never affect the acoustic result.
+    keyword_cue = keyword_cue_for_clip(samples, voiced=True)
 
     # Representative span: the windows that drove the urgency score (or the whole call if Low).
     if assessment["level"] != "Low":
@@ -123,13 +139,16 @@ def analyse_samples(model, samples, source="Uploaded"):
             "note": "The model has no 'distress' class. This is a derived score, not a detected state.",
         },
         "features": features,
-        "indicators": build_indicators(mean_probs, features, uncertain),
+        "indicators": build_indicators(mean_probs, features, uncertain, keyword_cue),
+        "keywordCue": keyword_cue,
         "model": config.MODEL_ID,
         "limitations": LIMITATIONS,
     }
 
 
 def _empty_result(source, duration, timeline, assessment):
+    no_speech_cue = transcription.unavailable_cue(
+        "no_speech", enabled=config.TRANSCRIPTION_ENABLED)
     return {
         "caseId": new_case_id(),
         "createdAt": datetime.datetime.now(datetime.timezone.utc).isoformat(),
@@ -145,6 +164,7 @@ def _empty_result(source, duration, timeline, assessment):
                      "note": "No speech detected."},
         "features": audio_utils.measure_features(np.zeros(1, dtype=np.float32)),
         "indicators": ["No speech was detected, so nothing could be analysed."],
+        "keywordCue": no_speech_cue,
         "model": config.MODEL_ID, "limitations": LIMITATIONS,
     }
 
@@ -153,10 +173,29 @@ LIMITATIONS = ("Indicative signals only; not evidence of intent, honesty or guil
                "Validated only on small public acted/read speech sets (English and small "
                "Hindi/Urdu/Marathi/Indian-English checks), not on real calls: accuracy on "
                "Hindi, Marathi, Indian accents and phone-quality audio is unknown, and some "
-               "neutral Marathi read clips produced false alarms.")
+               "neutral Marathi read clips produced false alarms. The optional keyword cue "
+               "comes from automatic speech recognition and a word list (separate from the "
+               "acoustic urgency score); ASR can mis-transcribe Hindi/Marathi and cannot "
+               "understand context, so a 'No' keyword cue does not mean the call is safe.")
 
 
-def build_indicators(mean_probs, features, uncertain):
+def keyword_indicator(cue):
+    """One plain-language line describing the separate keyword cue (for persistence)."""
+    if not cue or not cue.get("enabled"):
+        return ("Keyword-based concern (separate from acoustic urgency): not assessed "
+                "(transcription disabled).")
+    if not cue.get("available"):
+        return ("Keyword-based concern (separate from acoustic urgency): not assessed "
+                "(%s)." % (cue.get("error") or "transcription unavailable"))
+    if cue.get("concern"):
+        terms = ", ".join(cue.get("matches") or [])[:160]
+        return ("Keyword-based concern (separate from acoustic urgency): Yes - matched: %s. "
+                "ASR transcript may contain errors; supplementary signal only." % terms)
+    return ("Keyword-based concern (separate from acoustic urgency): No distress keywords "
+            "matched in the ASR transcript. A 'No' result does not mean the call is safe.")
+
+
+def build_indicators(mean_probs, features, uncertain, keyword_cue=None):
     """Plain-language lines. Everything here is either a model probability or a measured value."""
     out = []
     if uncertain:
@@ -172,6 +211,8 @@ def build_indicators(mean_probs, features, uncertain):
                    % (features["pauseCount"], round(100 * features["pauseRatio"])))
     else:
         out.append("Not enough clear speech to measure pitch variation, speaking rate or pauses.")
+    if keyword_cue is not None:
+        out.append(keyword_indicator(keyword_cue))
     return out
 
 

@@ -14,6 +14,10 @@ Usage (from the project root, with the model installed):
 Output: evaluation/validation_results.md (report) and
         evaluation/data/validation_raw.json (full machine-readable results).
 
+The optional transcription + keyword-cue layer is evaluated separately on the
+same labelled clips by evaluation/evaluate_keyword_cues.py (see
+evaluation/keyword_cue_results.md); it does not change the acoustic numbers here.
+
 Important: these datasets are ACTED / audiobook / read speech, not real
 cybercrime calls. Numbers here are a sanity check on Hindi/Marathi/Indian
 English audio, not a calibration on real police calls.

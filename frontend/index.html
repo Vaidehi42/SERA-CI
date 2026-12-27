@@ -521,10 +521,12 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
             <div class="summary-grid">
               <div class="summary-item"><span class="label">Current urgency</span><div class="big-number" id="live-urg">–</div></div>
               <div class="summary-item"><span class="label">Urgency score (0-100)</span><div class="big-number" id="live-score">–</div></div>
-              <div class="summary-item"><span class="label">Latest window</span><div class="action-text" id="live-emo">–</div></div>
-              <div class="summary-item"><span class="label">Combined distress score</span><div class="action-text" id="live-distress">–</div></div>
-              <div class="summary-item"><span class="label">Delay per update</span><div class="action-text" id="live-latency">–</div></div>
+              <div class="summary-item"><span class="label">Latest window</span><div class="action-text" id="live-emo">-</div></div>
+              <div class="summary-item"><span class="label">Combined distress score</span><div class="action-text" id="live-distress">-</div></div>
+              <div class="summary-item"><span class="label">Keyword-based concern (separate ASR signal)</span><div class="action-text" id="live-keyword">-</div></div>
+              <div class="summary-item"><span class="label">Delay per update</span><div class="action-text" id="live-latency">-</div></div>
             </div>
+            <p class="indicator-note" style="margin-top:12px">Keyword-based concern comes from automatic speech transcription and a word/phrase list; it is a supplementary cue separate from the emotion-based urgency score and may contain ASR errors. It is not evidence or a replacement for human judgment.</p>
             <div id="live-timeline" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:18px" aria-label="Live emotion timeline"></div>
             <p class="indicator-note" id="live-status" role="status"></p>
           </div>
@@ -573,6 +575,7 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
             <div class="summary-item"><span class="label">Recommended action</span><div class="action-text" id="r-action"></div></div>
             <div class="summary-item"><span class="label">Audio source</span><div id="r-meta"></div></div>
             <div class="summary-item"><span class="label">Urgency score (0-100)</span><div class="big-number" id="r-score"></div></div>
+            <div class="summary-item"><span class="label">Keyword-based concern (separate signal)</span><div id="r-keyword"></div></div>
             <div class="summary-item"><span class="label">Basis for dominant emotion</span><div class="action-text" id="r-basis"></div></div>
           </div>
           <p class="indicator-note" id="r-why" style="font-style:normal;color:var(--white)"></p>
@@ -599,6 +602,11 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
           <h3 class="card-title">Distress indicators</h3>
           <p class="card-sub">Combined score and measured audio features. The model has no "distress" or "nervousness" class.</p>
           <ul class="indicator-list" id="r-indicators"></ul>
+          <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)">
+            <h4 style="margin-bottom:6px">Transcription-based keyword cue <span class="conf-value">(separate from acoustic urgency)</span></h4>
+            <p class="card-sub" style="margin-bottom:8px">Automatic speech recognition (ASR) transcript and Hindi/Marathi distress keyword matching. ASR can make mistakes, and this is a supplementary cue only — not part of the emotion-based urgency score and not a replacement for human judgment.</p>
+            <div id="r-keyword-detail" class="indicator-note" style="font-style:normal;color:var(--white)"></div>
+          </div>
           <p class="indicator-note">Indicative only. These signals do not establish distress, deception or criminal intent.</p>
         </div>
       </div>
@@ -1220,6 +1228,35 @@ document.addEventListener('click',e=>{
     :`${fmtTime(w.start)}–${fmtTime(w.end)}: ${w.uncertain?'uncertain':w.topLabel} (${w.topConfidence}%) · distress score ${w.distress} · sustained urgency ${w.sustained} (${w.level}).`;
   playSegment(w.start,w.end);
 });
+function renderKeywordCue(cue){
+  const box=$('#r-keyword'), detail=$('#r-keyword-detail');
+  if(!box) return;
+  cue=cue||{};
+  if(!cue.enabled){
+    box.innerHTML='<span class="badge emo-neu">Not assessed (disabled)</span>';
+    if(detail) detail.textContent='Transcription is disabled on this server (SERA_TRANSCRIPTION=0). The emotion-based urgency score above is unaffected.';
+    return;
+  }
+  if(cue.pending){
+    box.innerHTML='<span class="badge emo-neu">Processing...</span>';
+    if(detail) detail.textContent='Transcription keyword cue is pending.';
+    return;
+  }
+  if(!cue.available){
+    box.innerHTML='<span class="badge emo-neu">Not assessed</span>';
+    if(detail) detail.textContent='Transcription was not available for this audio'+(cue.error?(' ('+cue.error+')'):'')+'. The emotion-based urgency score above is unaffected.';
+    return;
+  }
+  box.innerHTML=cue.concern
+    ? '<span class="badge badge-lg urg-medium">Keyword cue: Yes</span>'
+    : '<span class="badge badge-lg emo-neu">Keyword cue: No</span>';
+  if(detail){
+    const terms=(cue.matches&&cue.matches.length)?('Matched terms: '+esc(cue.matches.join(', '))):'No distress keyword/phrase matched.';
+    const transcript=cue.text?('ASR transcript: "'+esc(cue.text)+'"'):'ASR transcript was empty.';
+    const note=esc(cue.note||'ASR can contain errors; supplementary cue only.');
+    detail.innerHTML=terms+'<br>'+transcript+'<br><span class="conf-value">'+note+'</span>';
+  }
+}
 function renderResults(a){
   const e=EMO[a.dominant]||EMO.unc,u=URG[a.urgency];
   $('#r-case').textContent=a.caseId;
@@ -1231,6 +1268,7 @@ function renderResults(a){
   $('#r-score').textContent=(a.urgencyScore!=null?a.urgencyScore:'–');
   $('#r-basis').textContent=a.basis||'';
   $('#r-why').textContent=a.urgencyExplanation||'';
+  renderKeywordCue(a.keywordCue);
   renderTimeline(a);
   $('#r-bars').innerHTML=KEYS.map(k=>`<div class="conf-row"><div class="conf-label">${EMO[k].label}<span class="conf-code">${k}</span></div><div class="conf-track"><div class="conf-fill${k==='neu'?' neu':''}" data-w="${a.scores[k]}"></div></div><div class="conf-value">${a.scores[k]}%</div></div>`).join('');
   requestAnimationFrame(()=>requestAnimationFrame(()=>{$$('#r-bars .conf-fill').forEach(f=>f.style.width=f.dataset.w+'%');}));

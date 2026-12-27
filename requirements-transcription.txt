@@ -1,0 +1,8 @@
+# Optional dependencies for the transcription + keyword-cue layer
+# (backend/transcription.py). The core app and acoustic urgency score work
+# without these. Install with:
+#   pip install -r requirements-transcription.txt
+# First use downloads the ASR model (openai/whisper-small by default, ~1 GB)
+# from Hugging Face unless SERA_ASR_MODEL points to a cached model.
+transformers>=4.40
+safetensors>=0.4

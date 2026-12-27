@@ -3,7 +3,7 @@
 Real-time and recorded call analysis that gives officers an **indicative** urgency signal.
 Emotion predictions are **not evidence** of intent, honesty or guilt. A human always decides.
 
-> **Status: Steps 1–5 complete.**
+> **Status: Steps 1–6 complete.**
 > Done: fixes, emotion2vec+ model, live analysis, uploaded-call timeline, urgency scoring,
 > unit tests, evaluation script, **officer login (PBKDF2-hashed passwords), SQLite metadata
 > history (replacing `localStorage`), human confirm/override reviews with required notes,
@@ -16,7 +16,9 @@ Emotion predictions are **not evidence** of intent, honesty or guilt. A human al
 > and memory fix** (`backend/app.py` now sets Flask-SocketIO `async_handlers=False`; a 5-minute
 > re-test on the production server eliminated the pre-fix ~55 MB/window private-memory growth,
 > though 3 concurrent sessions still saturate the single model lock — see Live analysis
-> performance below).
+> performance below), and an **optional transcription + Hindi/Marathi keyword-cue layer**
+> (`backend/transcription.py`, Whisper via Transformers, shown separately from acoustic
+> urgency; evaluated honestly on the same 92 labelled clips — see Step 6 below).
 > Audio is still never stored; only analysis metadata, review notes and account/audit events
 > live in `data/sera.sqlite3` (gitignored).
 
@@ -90,6 +92,20 @@ Account-management notes:
 | Backup / restore | `backend/backup.py` provides `backup` (SQLite online backup API — WAL-safe while the server runs; validates the copy; refuses to overwrite an existing file) and `restore <file> --yes` (validates the backup, saves the current database to a pre-restore safety copy first, swaps files atomically and cleans stale `-wal`/`-shm`/`-journal` files). Stop the service before restoring; details below |
 | Deployment guide | New section below with fresh-server steps, environment variables, systemd unit, nginx TLS/WebSocket config, certificate options, proxy/session safety and verification steps |
 
+## What changed in Step 6 (optional transcription + keyword cue)
+
+| Item | Where / behaviour |
+|---|---|
+| Separate supplementary signal | `backend/transcription.py` lazy-loads `openai/whisper-small` through Hugging Face Transformers (CPU, multilingual Hindi/Marathi/Indian-English) and matches Hindi/Marathi/Hinglish distress phrases in the transcript. **It never changes the acoustic urgency score or thresholds.** Results expose a top-level `keywordCue` object alongside the acoustic fields; live `window_result` carries `keywordCue` as pending and a separate `keyword_result` Socket.IO event delivers the finished cue |
+| Keyword lexicon | `KEYWORD_GROUPS` covers pleading/help, fear/panic, threats/violence, danger/emergency, police/legal and cyber-fraud cues in Devanagari plus common romanised variants. Matching is pure-string, Unicode-normalised, word-boundary-safe and unit-testable without a model |
+| Toggle / optional dependency | `SERA_TRANSCRIPTION=0` disables the layer completely (no model load/download, cue shows "Not assessed (disabled)"). Dependencies are optional: `pip install -r requirements-transcription.txt`; otherwise the acoustic pipeline still works and the cue degrades gracefully to "Not assessed". `SERA_ASR_MODEL`, `SERA_ASR_LANGUAGE` and `SERA_ASR_LIVE_QUEUE` are configurable |
+| Upload and live behaviour | `/analyse` transcribes the clip once and returns `keywordCue` with the result. Live windows hand ASR to **one bounded background worker** (`LiveTranscriptionQueue`, default 2 pending windows, oldest dropped) so the ~0.7 s acoustic path is not blocked; first use loads/downloads the ASR model and is slow (~1 GB download, or ~5-10 s per few-second clip on this CPU after caching) |
+| UI and reporting | Both the results card and live panel show **"Keyword-based concern: Yes/No"** separately from emotion-based urgency, with matched terms, the ASR transcript, and an explicit ASR-accuracy caveat. Saved cases store the plain-language keyword indicator line (not the full transcript); exported reports include it. `/health` exposes transcription status and `/config` exposes `transcriptionEnabled` |
+| Evaluation | `evaluation/evaluate_keyword_cues.py` transcribes the same 92 labelled validation clips and reports acoustic-only vs keyword-only vs combined OR/AND sensitivity/specificity in [`evaluation/keyword_cue_results.md`](evaluation/keyword_cue_results.md) (raw: `evaluation/keyword_cue_results.json`; transcripts cached locally in gitignored `evaluation/data/keyword_eval_raw.json`) |
+| Honest result | **0/92 labelled clips produced a keyword cue** (0/34 elevated, 0/58 low): with Whisper-small on this CPU, Devanagari/Urdu ASR errors and paraphrased/absent literal keywords meant the fixed lexicon added **no sensitivity (+0.0 pp) and no specificity change** over acoustic-only (still 41.2% / 84.5%). One clip's curly/Urdu-style transcription also demonstrates the multilingual failure mode (some outputs are in Urdu script, which the Devanagari/romanised lexicon does not match). This layer is experimental/supplementary only, not a validated improvement; see the report's limitations |
+
+**ASR limitations (read before use):** automatic speech recognition can mis-transcribe Hindi, Marathi, Urdu, code-mixed speech, names, dialects and noisy phone audio; the keyword list cannot understand context, negation, sarcasm or paraphrased distress, and can match a word used in a different sense. A "No" keyword cue does **not** mean the call is safe. Hindi/Marathi emotional speech validation here is still small, acted/read and not real calls, and no Marathi emotion-labelled distress clips exist in the validation set. Keep human review and treat this cue strictly as supplementary.
+
 ## Files
 
 ```
@@ -100,7 +116,8 @@ backend/manage.py          CLI to create users / reset passwords / list accounts
 backend/emotion_model.py   FunASR wrapper + label mapping ("生气/angry" -> angry)
 backend/audio_utils.py     ffmpeg decode, windowing, silence gate, measured features
 backend/urgency.py         0-100 causal sustained urgency + plain explanation
-backend/pipeline.py        windows -> model -> urgency -> result JSON
+backend/transcription.py   OPTIONAL ASR (Whisper via Transformers) + Hindi/Marathi keyword cue, separate from urgency
+backend/pipeline.py        windows -> model -> urgency -> result JSON (+ separate keywordCue)
 backend/rate_limit.py      in-memory per-username and per-IP login rate limiter
 backend/exporting.py       CSV / Markdown export formatting + formula-injection protection
 backend/backup.py          SQLite online backup / verified restore script (WAL-safe backup)
@@ -114,6 +131,9 @@ evaluation/ravdess_results.md    saved evaluation report
 evaluation/download_validation_data.py   downloader for the public validation clips
 evaluation/validate_urgency.py   regional-language validation run + threshold sensitivity report
 evaluation/validation_results.md  saved validation report (read its limitations)
+evaluation/evaluate_keyword_cues.py   keyword-cue evaluation on the same 92 labelled validation clips
+evaluation/keyword_cue_results.md   saved keyword-cue results (honest comparison vs acoustic-only; read limitations)
+evaluation/keyword_cue_results.json per-clip acoustic + ASR keyword results
 evaluation/live_performance.py   live Socket.IO latency/memory benchmark (evaluation only)
 evaluation/perf_server.py        evaluation-only launcher with optional diagnostic flag
 evaluation/live_performance_results.md   saved live performance report (read its limitations)
@@ -135,6 +155,9 @@ data/                      created at runtime: sera.sqlite3 + secret.key (gitign
    pip install -r requirements.txt
    ```
    The first install is large (PyTorch). If `torch` fails, install the CPU build from pytorch.org, then rerun the last command.
+   The optional transcription + keyword-cue layer needs `pip install -r requirements-transcription.txt`
+   (Transformers; first use downloads `openai/whisper-small` from Hugging Face unless already cached, ~1 GB).
+   Set `SERA_TRANSCRIPTION=0` to run the acoustic pipeline only.
 4. Run the unit tests (no model needed): `python -m unittest discover -s tests -p "test_core.py" -v`
 5. Create the first account (prompts for the password; use `--role admin` or `supervisor` if you need the audit page):
    ```
@@ -163,6 +186,10 @@ Environment variables are read from the process environment. The app does **not*
 | `SERA_MODEL` | `iic/emotion2vec_plus_base` | FunASR model id |
 | `SERA_MODEL_HUB` | `ms` | Model hub: `ms` (ModelScope) or `hf` (Hugging Face) |
 | `SERA_PRELOAD_MODEL` | `1` | Preload the model at startup (`0` loads on first request) |
+| `SERA_TRANSCRIPTION` | `1` | Enable the optional ASR + keyword-cue layer (`0` disables it entirely: no Whisper load/download, keyword cue shown as "Not assessed") |
+| `SERA_ASR_MODEL` | `openai/whisper-small` | Hugging Face Whisper model id used by `backend/transcription.py` (lazy-loaded on first use) |
+| `SERA_ASR_LANGUAGE` | empty (auto-detect) | Optional forced Whisper language code, e.g. `hi` or `mr` |
+| `SERA_ASR_LIVE_QUEUE` | `2` | Recent live windows kept for the background ASR worker; older pending windows are dropped if ASR falls behind |
 | `SERA_HOST` | `127.0.0.1` | Bind address; keep loopback behind a reverse proxy |
 | `SERA_PORT` | `5000` | Bind port |
 | `SERA_FFMPEG` | `ffmpeg` | ffmpeg binary name or path |
@@ -475,6 +502,8 @@ This is not a claim that the system is "94% accurate." RAVDESS is acted, studio-
 
 Run `python evaluation/download_validation_data.py` (downloads 108 clips into gitignored `evaluation/data/`), then `python evaluation/validate_urgency.py`. Full per-clip results, confusion matrix, threshold sweeps and limitations are in [`evaluation/validation_results.md`](evaluation/validation_results.md).
 
+The optional transcription + keyword-cue layer is evaluated separately on the same 92 labelled clips by `python evaluation/evaluate_keyword_cues.py`; results and limitations are in [`evaluation/keyword_cue_results.md`](evaluation/keyword_cue_results.md). On this small set it found **0/92 keyword positives** (keyword-only sensitivity 0%, specificity 100%), so combining it (OR/AND) left acoustic-only sensitivity/specificity unchanged at **41.2% / 84.5%**. It did not improve the acoustic score; ASR errors and the literal word list are documented in the report.
+
 **No real cybercrime calls were used.** The clips are public acted, audiobook or read speech, not phone-quality police calls, and no Marathi emotion-labelled data was available. Marathi was tested only for false alarms on neutral read speech.
 
 | Check | Result | Caveat |
@@ -520,10 +549,11 @@ These are reasoned starting values, checked for sensitivity on the small public 
 
 ## What has and has not been run (be aware)
 
-- **Unit tests:** `tests/test_core.py` includes urgency, audio, database (users, consents, cases, reviews, audit filtering/counts/options, dashboard, password change/reset, deactivate/reactivate), validation metric helpers, login rate limiter, export formatting, backup/restore round-trip and CLI validation, and Flask API tests (auth, CSRF, secure session-cookie flags, trusted-proxy headers, 403 role checks and supervisor/admin boundary, rate-limit 429, password change, user management, audit filters + 400 validation, save/review/audit, exports, Socket.IO `async_handlers=False` regression guard). Run with `python -m unittest discover -s tests -p "test_core.py" -v`. API tests need Flask installed.
+- **Unit tests:** `tests/test_core.py` includes urgency, audio, database (users, consents, cases, reviews, audit filtering/counts/options, dashboard, password change/reset, deactivate/reactivate), validation metric helpers, login rate limiter, export formatting, backup/restore round-trip and CLI validation, transcription keyword matching/normalisation/toggle/graceful-unavailable/live-queue/pipeline-separation, and Flask API tests (auth, CSRF, secure session-cookie flags, trusted-proxy headers, 403 role checks and supervisor/admin boundary, rate-limit 429, password change, user management, audit filters + 400 validation, save/review/audit, exports, Socket.IO `async_handlers=False` regression guard). Run with `python -m unittest discover -s tests -p "test_core.py" -v`. API tests need Flask installed.
 - **End-to-end smoke test:** `tests/smoke_test.py` logs in, sends a synthetic 6 s tone to `/analyse` and checks the result shape.
 - **RAVDESS evaluation:** `evaluation/ravdess_results.md` was produced by running `evaluate_ravdess.py` on 140 clips (see Evaluation above).
 - **Regional-language validation:** `evaluation/validation_results.md` was produced by running `validate_urgency.py` on 108 public clips (see Validation above). It covers small acted Hindi/Urdu, weak-tagged Hindi narration, neutral Marathi read speech and mixed-tone Indian English. It is **not** real call data, and it found weak acted Hindi/Urdu accuracy, false alarms on neutral Marathi, and a confidence flag that did not warn on the acted Hindi/Urdu errors.
+- **Transcription + keyword-cue evaluation:** `evaluation/keyword_cue_results.md` and `.json` were produced by running `evaluate_keyword_cues.py` with `openai/whisper-small` on the same 92 labelled clips (all 92 transcribed, 0 errors; median 6.4 s/clip on CPU). It found **0 keyword positives** (no improvement over acoustic-only, 41.2% / 84.5%); several transcripts showed clear ASR misspellings and some were output in Urdu script, which the keyword list does not cover. Live ASR runs in a bounded background queue and was not benchmarked for latency/memory alongside the acoustic pipeline; first use is slow (model load/download) and `SERA_TRANSCRIPTION=0` disables it.
 - **Live performance evaluation and fix:** `evaluation/live_performance_results.md` and `.json` were produced by running `live_performance.py` against an isolated server on port `5055` with pre-encoded windows from one public Hindi clip over WebSocket on a CPU-only Windows laptop. The pre-fix runs found private committed memory growing ~55 MB/window with Flask-SocketIO's default `async_handlers=True` (the 5-minute default run was stopped at 97 s / 49 windows by the script's 4.5 GB guard) and 3-session saturation of the model lock. **Fix applied:** `backend/app.py` now creates `SocketIO(..., async_handlers=False)`; a regression test in `tests/test_core.py` checks it. A **post-fix 5-minute sustained run against the real `backend/app.py`** (isolated temp DB, port `5055`, 2026-12-28) completed **150/150 windows** with client latency median 726 ms / p95 790 ms / max 920 ms and private memory 1.75 → 1.84 GB (+82 MB, peak 1.93 GB), no errors or silence skips; the pre-fix growth did not reproduce. It did **not** test a real browser microphone/network, calls longer than 5 minutes, post-fix 3-client concurrency (pre-fix 3-client tests reached 30–60 s), HTTP polling, or non-Windows/GPU hardware. The 3-session single-lock saturation remains a known limitation.
 - **Real browser session:** please verify login, consent, live recording, save, reviewing, export buttons, password change, the Users page (create, deactivate/reactivate, reset password), the audit page **including its user/action/date filters**, and logout manually in Chrome/Edge on your machine.
 - **Deployment guide:** the nginx/TLS/systemd/Ubuntu steps and backup cron example are documented examples that have **not** been run against a live nginx + certbot server from this Windows workstation. Secure-cookie config, trusted-proxy headers, audit filters and backup/restore are covered by automated tests; verify the server-specific steps on the target machine before relying on them.

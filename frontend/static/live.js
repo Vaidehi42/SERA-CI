@@ -66,6 +66,7 @@
     socket.on('connect_error', () => setLiveStatus('Live analysis unavailable. Check that the server is running and you are signed in.'));
     socket.on('disconnect', () => { if (running) setLiveStatus('Live analysis disconnected; recording continues.'); });
     socket.on('window_result', onResult);
+    socket.on('keyword_result', onKeywordResult);
     socket.on('window_error', (e) => setLiveStatus('Window error: ' + e.error));
     return socket;
   }
@@ -355,7 +356,26 @@
     const tl = $('#live-timeline'); if (tl) tl.innerHTML = '';
     const set = (id, v) => { const el = $(id); if (el) el.textContent = v; };
     set('#live-urg', '–'); set('#live-score', '–'); set('#live-emo', '–');
-    set('#live-latency', '–'); set('#live-distress', '–');
+    set('#live-latency', '–'); set('#live-distress', '–'); set('#live-keyword', '–');
+    const kw = $('#live-keyword'); if (kw) kw.style.color = '';
+  }
+
+  function renderLiveKeyword(cue) {
+    const el = $('#live-keyword'); if (!el) return;
+    cue = cue || {};
+    if (!cue.enabled) { el.textContent = 'Not assessed (disabled)'; el.style.color = ''; return; }
+    if (cue.pending) { el.textContent = 'Processing...'; el.style.color = ''; return; }
+    if (!cue.available) { el.textContent = 'Not assessed' + (cue.error ? ' (' + cue.error + ')' : ''); el.style.color = ''; return; }
+    const terms = cue.matches && cue.matches.length ? ' [' + cue.matches.slice(0, 4).join(', ') + ']' : '';
+    const transcript = cue.text ? 'Transcript: "' + cue.text.slice(0, 180) + '"' : 'empty transcript';
+    el.textContent = (cue.concern ? 'Yes - distress keywords found' : 'No distress keywords found') + terms +
+      ' - ' + transcript + '. Separate supplementary ASR cue; may contain transcription errors.';
+    el.style.color = cue.concern ? '#FDE68A' : '';
+  }
+
+  function onKeywordResult(r) {
+    if (!running || !r) return;
+    renderLiveKeyword(r.keywordCue);
   }
 
   function onResult(r) {
@@ -383,7 +403,8 @@
       const score = $('#live-score'); if (score) score.textContent = r.urgencyScore;
       const emo = $('#live-emo'); if (emo) emo.textContent = r.uncertain ? 'Uncertain (low confidence)' : r.topLabel + ' ' + r.topConfidence + '%';
       const dist = $('#live-distress'); if (dist) dist.textContent = r.distress + ' / 100 (combined fear + sadness, not a model class)';
-      setLiveStatus('Updated. Indicative signal only.');
+      if (r.keywordCue) renderLiveKeyword(r.keywordCue);
+      setLiveStatus('Updated. Indicative signals only.');
     }
     box.appendChild(cell);
     while (box.children.length > 60) box.removeChild(box.firstChild);

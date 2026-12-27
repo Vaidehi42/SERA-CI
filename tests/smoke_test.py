@@ -45,7 +45,7 @@ def make_wav():
 def open_json(opener, path, data=None, headers=None):
     req = urllib.request.Request(BASE + path, data=data, headers=headers or {})
     try:
-        with opener.open(req, timeout=60) as r:
+        with opener.open(req, timeout=180) as r:
             return json.loads(r.read())
     except urllib.error.HTTPError as e:
         body = e.read().decode("utf-8", "replace")
@@ -81,12 +81,15 @@ if __name__ == "__main__":
 
     r = post_analyse(opener, csrf, make_wav())
     need = ["caseId", "dominant", "confidence", "scores", "urgency", "urgencyScore",
-            "urgencyExplanation", "timeline", "distress", "features", "indicators", "limitations"]
+            "urgencyExplanation", "timeline", "distress", "features", "indicators",
+            "keywordCue", "limitations"]
     missing = [k for k in need if k not in r]
     assert not missing, "missing keys: %s" % missing
     assert r["urgency"] in ("High", "Medium", "Low")
     assert 0 <= r["urgencyScore"] <= 100
     assert len(r["timeline"]) >= 2
     assert "not validated" in " ".join(r["indicators"]).lower() or r["features"]["pitchVariationSemitones"] is None
-    print("OK  windows=%d  urgency=%s (%d)  dominant=%s" %
-          (len(r["timeline"]), r["urgency"], r["urgencyScore"], r["dominantLabel"]))
+    assert isinstance(r["keywordCue"], dict) and "concern" in r["keywordCue"]
+    print("OK  windows=%d  urgency=%s (%d)  dominant=%s  keywordCue=%s" %
+          (len(r["timeline"]), r["urgency"], r["urgencyScore"], r["dominantLabel"],
+           r["keywordCue"].get("label")))

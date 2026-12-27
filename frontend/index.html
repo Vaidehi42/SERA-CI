@@ -545,7 +545,7 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
       <p class="loading-text">Analysing audio patterns…</p>
     </div>
     <div id="results" class="results" hidden>
-      <div class="demo-banner" role="note">⚠️ <strong>RESEARCH PROTOTYPE</strong> — Results come from the emotion2vec+ model running locally on this server (no audio is sent to a third-party service). Emotion predictions are indicative signals only and must not be used as evidence of intention, honesty or guilt. Accuracy on Hindi, Marathi, Indian accents and phone-quality audio has not been validated.</div>
+      <div class="demo-banner" role="note">⚠️ <strong>RESEARCH PROTOTYPE</strong> — Results come from the emotion2vec+ model running locally on this server (no audio is sent to a third-party service). Emotion predictions are indicative signals only and must not be used as evidence of intention, honesty or guilt. Validated only on small public acted/read speech sets (English and small Hindi/Urdu/Marathi/Indian-English checks), not on real phone calls; some neutral Marathi read clips produced false alarms.</div>
       <div class="grid results-top">
         <div class="glass card">
           <h3 class="card-title">Dominant emotion</h3>
@@ -666,7 +666,7 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
         <ul class="indicator-list" style="margin-top:14px">
           <li><i class="fa-solid fa-circle-info"></i><span>Acoustic emotion labels are not reliable indicators of truthfulness or intent, and accuracy varies across speakers, languages, accents and recording quality.</span></li>
           <li><i class="fa-solid fa-circle-info"></i><span>The model has no "nervousness" or "distress" class. Distress is shown as a combined fear + sadness score, and nervousness only as measured audio features that are not validated.</span></li>
-          <li><i class="fa-solid fa-circle-info"></i><span><strong>Not validated:</strong> accuracy on Hindi, Marathi, Indian accents and phone-quality audio has not been tested. Treat results on such calls with extra caution.</span></li>
+          <li><i class="fa-solid fa-circle-info"></i><span><strong>Limited validation:</strong> tested only on small public acted/read speech sets (English and small Hindi/Urdu/Marathi/Indian-English checks), not real phone calls; some neutral Marathi read clips produced false alarms. Treat results on real regional-language calls with extra caution.</span></li>
         </ul>
       </article>
     </div>
@@ -1202,7 +1202,7 @@ function renderReport(a){
       <button class="btn btn-primary" id="review-submit" type="submit"><i class="fa-solid fa-user-check"></i> Save review</button>
     </form>
   </div>
-  <p class="indicator-note">Indicative output from the emotion2vec+ model. Predictions must not be used as evidence. Accuracy on Hindi, Marathi, Indian accents and phone-quality audio has not been validated.</p>`;
+  <p class="indicator-note">Indicative output from the emotion2vec+ model. Predictions must not be used as evidence. Validated only on small public acted/read speech sets (English and small Hindi/Urdu/Marathi/Indian-English checks), not on real phone calls; some neutral Marathi read clips produced false alarms.</p>`;
   const urgencySel = $('#review-urgency'); if (urgencySel) urgencySel.value = firstDifferent;
 }
 function syncReviewControls(){

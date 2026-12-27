@@ -15,6 +15,7 @@ import wave
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "backend"))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "evaluation"))
 
 import numpy as np
 
@@ -24,6 +25,7 @@ import database
 import emotion_model
 import pipeline
 import urgency
+import validate_urgency
 
 SR = config.SAMPLE_RATE
 
@@ -195,6 +197,112 @@ class Urgency(unittest.TestCase):
         self.assertEqual([w["level"] for w in three["timeline"]],
                          [config.SHORT_CLIP_MAX_LEVEL] * (config.SUSTAIN_WINDOWS - 1) + ["High"])
         self.assertEqual(three["urgency"], "High")
+
+
+class ValidationMetrics(unittest.TestCase):
+    def _rec(self, dataset="AI4Bharat Rasa", label="angry", quality="acted",
+             expected="elevated", score=60, capped=False, windows=5,
+             top="ang", uncertain=False, urgency="High"):
+        return {"dataset": dataset, "file": "clip.wav", "language": "hi", "speaker": "s",
+                "label": label, "label_quality": quality, "expected": expected,
+                "urgencyScore": score, "capped": capped, "windowsAnalysed": windows,
+                "topGuess": top, "uncertain": uncertain, "urgency": urgency,
+                "dominantLabel": "Fearful", "confidence": 80, "scores": {},
+                "distress": 10, "urgencyExplanation": "x", "duration": 8.0,
+                "windowsSkippedSilent": 0,
+                "timeline": [{"start": 0.0, "end": 4.0, "skipped": False, "top": "fear",
+                              "topConfidence": 80, "risk": 70.0, "sustained": 70.0,
+                              "level": "High"}]}
+
+    def test_level_at_matches_cap_and_custom_thresholds(self):
+        self.assertEqual(validate_urgency.level_at(29, False, 30, 55), "Low")
+        self.assertEqual(validate_urgency.level_at(30, False, 30, 55), "Medium")
+        self.assertEqual(validate_urgency.level_at(55, False, 30, 55), "High")
+        self.assertEqual(validate_urgency.level_at(70, True, 30, 55), "Medium")
+        self.assertEqual(validate_urgency.level_at(40, True, 30, 55), "Medium")
+        self.assertEqual(validate_urgency.level_at(10, True, 30, 55), "Low")
+        self.assertEqual(validate_urgency.level_at(40, False, 35, 70), "Medium")
+        self.assertEqual(validate_urgency.level_at(69, False, 35, 70), "Medium")
+        self.assertEqual(validate_urgency.level_at(70, False, 35, 70), "High")
+
+    def test_binary_metrics_recall_specificity_and_long_only_sweep(self):
+        records = [
+            self._rec(expected="elevated", score=60, capped=False, windows=5),
+            self._rec(expected="elevated", score=70, capped=True, windows=2),   # short -> Medium
+            self._rec(expected="low", score=20, capped=False, windows=5),
+            self._rec(expected="low", score=60, capped=False, windows=5),       # false High
+            self._rec(expected="mixed", score=90, windows=9),
+        ]
+        met = validate_urgency.binary_metrics(records, medium=30, high=55)
+        self.assertEqual((met["n"], met["tp"], met["fp"], met["tn"], met["fn"]), (4, 2, 1, 1, 0))
+        self.assertAlmostEqual(met["sensitivity"], 1.0)
+        self.assertAlmostEqual(met["specificity"], 0.5)
+        self.assertAlmostEqual(met["precision"], 2 / 3)
+        self.assertAlmostEqual(met["balancedAccuracy"], 0.75)
+        long_only = validate_urgency.binary_metrics(records, medium=30, high=55,
+                                                    need_long_for_high=True)
+        self.assertEqual(long_only["n"], 3)          # short clip excluded
+        self.assertEqual(long_only["highTp"], 1)
+        self.assertEqual(long_only["highFn"], 0)
+        self.assertEqual(long_only["highFp"], 1)
+        self.assertAlmostEqual(long_only["highRecall"], 1.0)
+        self.assertAlmostEqual(long_only["falseHighRate"], 1 / 3)
+
+    def test_emotion_metrics_top1_confusion_and_uncertainty(self):
+        records = [
+            self._rec(label="angry", top="ang", uncertain=False),
+            self._rec(label="angry", top="fea", uncertain=True),
+            self._rec(label="happy", top="hap", uncertain=False),
+            self._rec(label="neutral", quality="read_neutral", top="neu"),  # ignored
+        ]
+        em = validate_urgency.emotion_metrics(records)
+        self.assertEqual(em["n"], 3)
+        self.assertEqual(em["correct"], 2)
+        self.assertAlmostEqual(em["accuracy"], 2 / 3)
+        self.assertEqual(em["uncertain"], 1)
+        self.assertEqual(em["nonUncertain"], 2)
+        self.assertAlmostEqual(em["nonUncertainAccuracy"], 1.0)
+        self.assertEqual(em["confusion"]["angry"]["angry"], 1)
+        self.assertEqual(em["confusion"]["angry"]["fearful"], 1)
+        self.assertAlmostEqual(em["balancedAccuracy"], (0.5 + 1.0) / 2)  # only labels present
+
+    def test_recommend_medium_picks_best_balanced_accuracy_on_acted_only(self):
+        records = [
+            self._rec(expected="elevated", score=40),
+            self._rec(expected="elevated", score=40),
+            self._rec(expected="low", score=32, label="happy", top="hap", urgency="Medium"),
+            self._rec(expected="low", score=32, label="happy", top="hap", urgency="Medium"),
+            # Weak/non-acted records must not influence the recommendation.
+            self._rec(dataset="Vaani", quality="audiobook", expected="low", score=99),
+        ]
+        best, met = validate_urgency.recommend_medium(records, [30, 35, 40])
+        self.assertEqual(best, 35)
+        self.assertAlmostEqual(met["balancedAccuracy"], 1.0)
+
+    def test_refresh_levels_recomputes_urgency_and_timeline_at_current_thresholds(self):
+        rec = self._rec(score=40, capped=False, windows=5, urgency="High")
+        rec["timeline"] = [
+            {"start": 0.0, "end": 4.0, "skipped": False, "sustained": 70.0, "level": "High"},
+            {"start": 2.0, "end": 6.0, "skipped": False, "sustained": 70.0, "level": "High"},
+        ]
+        with mock.patch.object(config, "MEDIUM_THRESHOLD", 50), \
+             mock.patch.object(config, "HIGH_THRESHOLD", 70):
+            validate_urgency.refresh_levels([rec])
+        self.assertEqual(rec["urgency"], "Low")
+        self.assertEqual([w["level"] for w in rec["timeline"]],
+                         [config.SHORT_CLIP_MAX_LEVEL, config.SHORT_CLIP_MAX_LEVEL])
+
+    def test_report_renders_sections(self):
+        records = [self._rec(), self._rec(expected="low", label="happy", top="hap",
+                                          score=10, urgency="Low")]
+        records[1]["uncertain"] = True
+        records[1]["confidence"] = 20
+        report = validate_urgency.build_report(records, [], "evaluation/data/manifest.csv",
+                                               "2026-01-02")
+        self.assertIn("# Validation on Hindi / Marathi / Indian English speech", report)
+        self.assertIn("No real cybercrime calls were used", report)
+        self.assertIn("Threshold sensitivity", report)
+        self.assertIn("Limitations", report)
 
 
 def sample_case(case_id="SERA-2026-ABCDEF", urgency="High", dominant="fea",

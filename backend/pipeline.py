@@ -150,7 +150,10 @@ def _empty_result(source, duration, timeline, assessment):
 
 
 LIMITATIONS = ("Indicative signals only; not evidence of intent, honesty or guilt. "
-               "Accuracy on Hindi, Marathi, Indian accents and phone-quality audio has not been validated.")
+               "Validated only on small public acted/read speech sets (English and small "
+               "Hindi/Urdu/Marathi/Indian-English checks), not on real calls: accuracy on "
+               "Hindi, Marathi, Indian accents and phone-quality audio is unknown, and some "
+               "neutral Marathi read clips produced false alarms.")
 
 
 def build_indicators(mean_probs, features, uncertain):

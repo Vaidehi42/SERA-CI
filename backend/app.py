@@ -219,6 +219,21 @@ def api_logout():
     return jsonify({"ok": True})
 
 
+@app.post("/api/me/password")
+@login_required()
+def api_change_password():
+    data = request.get_json(silent=True) or {}
+    current = str(data.get("currentPassword") or "")
+    new = str(data.get("newPassword") or "")
+    if not current or not new:
+        return jsonify({"error": "Enter your current password and a new password."}), 400
+    try:
+        database.change_password(g.user["id"], current, new)
+    except (PermissionError, ValueError) as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"ok": True})
+
+
 @app.get("/api/me")
 def api_me():
     user = current_user()
@@ -375,6 +390,73 @@ def api_audit():
     except (TypeError, ValueError):
         limit = 200
     return jsonify({"events": database.list_audit(limit)})
+
+
+# ------------------------------------------------------ user management ---
+@app.get("/api/users")
+@login_required(roles=("supervisor", "admin"))
+def api_list_users():
+    return jsonify({"users": database.list_users()})
+
+
+@app.post("/api/users")
+@login_required(roles=("supervisor", "admin"))
+def api_create_user():
+    data = request.get_json(silent=True) or {}
+    username = str(data.get("username") or "").strip()
+    display_name = str(data.get("displayName") or data.get("name") or "").strip() or None
+    role = str(data.get("role") or "officer").strip()
+    password = str(data.get("password") or "")
+    if role == "admin" and g.user["role"] != "admin":
+        return jsonify({"error": "Only admins can create admin accounts."}), 403
+    try:
+        uid = database.create_user(username, password, display_name=display_name,
+                                   role=role, actor_id=g.user["id"])
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"ok": True, "id": uid}), 201
+
+
+def _can_manage_target(username):
+    """Supervisors may not change admin accounts, including deactivation and password resets."""
+    target = database.get_user_by_username(username)
+    return not (target and g.user["role"] != "admin" and target["role"] == "admin")
+
+
+@app.post("/api/users/<username>/status")
+@login_required(roles=("supervisor", "admin"))
+def api_set_user_status(username):
+    data = request.get_json(silent=True) or {}
+    active = data.get("active")
+    if not isinstance(active, bool):
+        return jsonify({"error": "Specify active: true or false."}), 400
+    if not active and username.strip().lower() == g.user["username"].lower():
+        return jsonify({"error": "You cannot deactivate your own account."}), 400
+    if not _can_manage_target(username):
+        return jsonify({"error": "Only admins can change admin accounts."}), 403
+    try:
+        result = database.set_user_active(username, active, actor_id=g.user["id"])
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"ok": True, "user": result})
+
+
+@app.post("/api/users/<username>/password")
+@login_required(roles=("supervisor", "admin"))
+def api_reset_user_password(username):
+    data = request.get_json(silent=True) or {}
+    new = str(data.get("newPassword") or "")
+    if not new:
+        return jsonify({"error": "Enter a new password."}), 400
+    if username.strip().lower() == g.user["username"].lower():
+        return jsonify({"error": "Use Change password for your own account."}), 400
+    if not _can_manage_target(username):
+        return jsonify({"error": "Only admins can reset an admin password."}), 403
+    try:
+        database.set_password(username, new, actor_id=g.user["id"], action="password_reset")
+    except ValueError as e:
+        return jsonify({"error": str(e)}), 400
+    return jsonify({"ok": True})
 
 
 # ------------------------------------------------------------------ live ---

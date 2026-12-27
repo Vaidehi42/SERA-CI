@@ -155,6 +155,11 @@ tbody tr:last-child td{border-bottom:none}
 .st-flag{color:#FF3030}.st-escalated{color:#FF8A80}.st-review{color:#FACC15}.st-pending{color:#CCCCCC}.st-closed{color:#22C55E}
 .badge{display:inline-flex;align-items:center;gap:6px;padding:4px 11px;border-radius:999px;font-size:.82rem;font-weight:600;border:1px solid;white-space:nowrap;}
 .badge-lg{font-size:1.15rem;padding:8px 18px;font-weight:700;letter-spacing:.01em}
+.badge-active{color:#BBF7D0;border-color:rgba(34,197,94,.55);background:rgba(34,197,94,.1)}
+.badge-inactive{color:#FF8A80;border-color:rgba(181,18,36,.7);background:rgba(181,18,36,.12)}
+.user-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
+.user-actions{display:flex;gap:8px;flex-wrap:wrap}
+.user-actions .btn{padding:6px 10px;min-height:32px;font-size:.8rem}
 .emo-ang{color:#FF3030;border-color:rgba(255,48,48,.7);background:rgba(255,48,48,.14)}
 .emo-fea{color:#FF8A80;border-color:rgba(181,18,36,.9);background:rgba(181,18,36,.25)}
 .emo-sad{color:#FF8A80;border-color:rgba(181,18,36,.7);background:rgba(181,18,36,.12)}
@@ -282,9 +287,10 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
   .nav-links.open{opacity:1;visibility:visible;transform:none}
   .nav-links a{padding:14px 12px}
   .nav-links a::after{left:12px;right:12px}
-  .grid-2,.grid-3,.grid-4,.results-top,.results-bottom,.pros-cons,.review-grid{grid-template-columns:1fr}
+  .grid-2,.grid-3,.grid-4,.results-top,.results-bottom,.pros-cons,.review-grid,.user-form-grid{grid-template-columns:1fr}
   .nav-user .nav-user-name,.nav-user .badge{display:none}
   .nav-user{gap:6px}
+  .nav-user .btn-sm{padding:8px 10px}
   .consent{grid-template-columns:1fr;text-align:left;padding:22px}
   .consent-icon{width:60px;height:60px;font-size:1.4rem}
   .consent .btn{width:100%}
@@ -321,11 +327,13 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
       <li><a href="#analyse" data-page-link="analyse">Analyse</a></li>
       <li><a href="#history" data-page-link="history">History</a></li>
       <li id="nav-audit-item" hidden><a href="#audit" data-page-link="audit">Audit log</a></li>
+      <li id="nav-users-item" hidden><a href="#users" data-page-link="users">Users</a></li>
       <li><a href="#about" data-page-link="about">About</a></li>
     </ul>
     <div class="nav-user" id="nav-user" hidden>
       <span class="nav-user-name" id="nav-user-name"></span>
       <span class="badge emo-neu" id="nav-user-role"></span>
+      <button class="btn btn-ghost btn-sm" id="change-password-btn" type="button" title="Change your password"><i class="fa-solid fa-key"></i> Password</button>
       <button class="btn btn-ghost btn-sm" id="logout-btn" type="button"><i class="fa-solid fa-arrow-right-from-bracket"></i> Log out</button>
     </div>
     <button class="hamburger" id="hamburger" aria-label="Toggle navigation" aria-expanded="false" aria-controls="nav-links">
@@ -350,7 +358,7 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
       </div>
       <button class="btn btn-primary btn-block" id="login-btn" type="submit"><i class="fa-solid fa-right-to-bracket"></i> Sign in</button>
     </form>
-    <p class="indicator-note">Accounts are created by an administrator on the server with <span class="mono">python backend/manage.py create-user &lt;username&gt;</span>. Audio is never stored; only analysis metadata and review decisions are kept.</p>
+    <p class="indicator-note">Accounts can be managed in the app by admins and supervisors on the Users page after signing in, or from the server with <span class="mono">python backend/manage.py create-user &lt;username&gt;</span>. Audio is never stored; only analysis metadata and review decisions are kept.</p>
   </div>
 </div>
 <main>
@@ -645,6 +653,62 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
     </div>
   </div>
 </section>
+<section id="users" class="page" data-page="users">
+  <div class="container">
+    <div class="section-head">
+      <span class="kicker">Administration</span>
+      <h2>User management</h2>
+      <p>Create accounts, deactivate or reactivate users and reset another user's password. Visible to supervisors and admins only. Every action is written to the audit log.</p>
+    </div>
+    <div class="glass card" style="margin-bottom:24px">
+      <h3 class="card-title">Create user</h3>
+      <p class="card-sub">Uses the same validation and PBKDF2 password hashing as the command-line tool. New users can sign in immediately.</p>
+      <div class="alert" id="create-user-error" role="alert" hidden style="margin:0 0 18px"><i class="fa-solid fa-circle-info"></i><span></span></div>
+      <form id="create-user-form" novalidate>
+        <div class="user-form-grid">
+          <div class="field">
+            <label for="new-user-username">Username</label>
+            <input id="new-user-username" name="username" maxlength="32" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="e.g. dsouza" required>
+          </div>
+          <div class="field">
+            <label for="new-user-name">Display name</label>
+            <input id="new-user-name" name="displayName" maxlength="80" autocomplete="off" placeholder="e.g. Insp. D'Souza" required>
+          </div>
+          <div class="field">
+            <label for="new-user-role">Role</label>
+            <select id="new-user-role" name="role" required>
+              <option value="officer">Officer</option>
+              <option value="supervisor">Supervisor</option>
+              <option value="admin" id="new-user-admin-option">Admin (admin accounts only)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="new-user-password">Initial password (min 8 characters)</label>
+            <input id="new-user-password" name="password" type="password" minlength="8" autocomplete="new-password" required>
+          </div>
+        </div>
+        <button class="btn btn-primary" id="create-user-btn" type="submit"><i class="fa-solid fa-user-plus"></i> Create user</button>
+      </form>
+    </div>
+    <div class="glass card">
+      <div class="history-toolbar">
+        <span class="history-count" id="users-count">0 users</span>
+        <button class="btn btn-ghost btn-sm" id="refresh-users" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+      </div>
+      <div class="alert" id="users-error" role="alert" hidden style="margin:0 0 18px"><i class="fa-solid fa-circle-info"></i><span></span></div>
+      <div id="users-wrap" class="table-wrap" hidden>
+        <table>
+          <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th><th>Last sign-in</th><th>Created</th><th>Actions</th></tr></thead>
+          <tbody id="users-body"></tbody>
+        </table>
+      </div>
+      <div id="users-empty" class="empty-state" hidden>
+        <i class="fa-solid fa-users"></i>
+        <p>No users found.</p>
+      </div>
+    </div>
+  </div>
+</section>
 <section id="about" class="page" data-page="about">
   <div class="container">
     <div class="section-head">
@@ -691,6 +755,52 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
 <div class="modal" id="report-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="report-title">
   <div class="glass modal-card" id="report-body"></div>
 </div>
+<div class="modal" id="password-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="password-title">
+  <div class="glass modal-card login-card">
+    <div class="modal-head">
+      <h3 id="password-title" style="font-size:1.15rem">Change password</h3>
+      <button class="icon-btn" type="button" data-close aria-label="Close change password"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <p class="card-sub">Confirm your current password, then choose a new password of at least 8 characters.</p>
+    <div class="alert" id="password-error" role="alert" hidden style="margin:0 0 18px"><i class="fa-solid fa-circle-info"></i><span></span></div>
+    <form id="password-form" novalidate>
+      <div class="field">
+        <label for="current-password">Current password</label>
+        <input id="current-password" name="currentPassword" type="password" autocomplete="current-password" required>
+      </div>
+      <div class="field">
+        <label for="new-password">New password (min 8 characters)</label>
+        <input id="new-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="field">
+        <label for="confirm-password">Confirm new password</label>
+        <input id="confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <button class="btn btn-primary btn-block" id="change-password-submit" type="submit"><i class="fa-solid fa-key"></i> Change password</button>
+    </form>
+  </div>
+</div>
+<div class="modal" id="reset-password-modal" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="reset-password-title">
+  <div class="glass modal-card login-card">
+    <div class="modal-head">
+      <h3 id="reset-password-title" style="font-size:1.15rem">Reset password</h3>
+      <button class="icon-btn" type="button" data-close aria-label="Close reset password"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <p class="card-sub" id="reset-password-note">Set a new password for this user.</p>
+    <div class="alert" id="reset-password-error" role="alert" hidden style="margin:0 0 18px"><i class="fa-solid fa-circle-info"></i><span></span></div>
+    <form id="reset-password-form" novalidate>
+      <div class="field">
+        <label for="reset-new-password">New password (min 8 characters)</label>
+        <input id="reset-new-password" name="newPassword" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <div class="field">
+        <label for="reset-confirm-password">Confirm new password</label>
+        <input id="reset-confirm-password" name="confirmPassword" type="password" autocomplete="new-password" minlength="8" required>
+      </div>
+      <button class="btn btn-primary btn-block" id="reset-password-submit" type="submit"><i class="fa-solid fa-unlock-keyhole"></i> Reset password</button>
+    </form>
+  </div>
+</div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="static/vendor/chart.umd.js"></script>
 <script src="static/vendor/wavesurfer.min.js"></script>
@@ -700,7 +810,7 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
 'use strict';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const PAGES = ['home', 'dashboard', 'analyse', 'history', 'audit', 'about'];
+const PAGES = ['home', 'dashboard', 'analyse', 'history', 'audit', 'users', 'about'];
 const KEYS = ['ang', 'fea', 'sad', 'dis', 'sur', 'hap', 'neu'];
 const EMO = {
   ang: { label: 'Angry', cls: 'emo-ang' },
@@ -733,7 +843,7 @@ function hideError(sel) { const box = $(sel); if (box) box.hidden = true; }
 
 /* ---------- Auth + API wrapper ---------- */
 let currentUser = null, csrfToken = null, liveConsentAt = null;
-let dashboardData = null, historyCases = [], auditEvents = [], currentReportCase = null;
+let dashboardData = null, historyCases = [], auditEvents = [], usersList = [], currentReportCase = null, resetPasswordUser = null;
 class ApiError extends Error { constructor(message, status) { super(message); this.status = status; } }
 async function api(url, opts = {}) {
   const method = opts.method || 'GET';
@@ -753,6 +863,7 @@ async function api(url, opts = {}) {
   return data;
 }
 function canAudit() { return !!currentUser && (currentUser.role === 'supervisor' || currentUser.role === 'admin'); }
+function canManageUsers() { return canAudit(); }
 
 function showLogin(message) {
   currentUser = null; csrfToken = null; dashboardData = null; historyCases = [];
@@ -777,6 +888,10 @@ function enterApp() {
   $('#nav-user-name').textContent = currentUser.display_name || currentUser.username;
   $('#nav-user-role').textContent = currentUser.role;
   $('#nav-audit-item').hidden = !canAudit();
+  $('#nav-users-item').hidden = !canManageUsers();
+  const adminOpt = $('#new-user-admin-option');
+  if (adminOpt) { adminOpt.disabled = currentUser.role !== 'admin'; adminOpt.hidden = currentUser.role !== 'admin'; }
+  if (currentUser.role !== 'admin' && $('#new-user-role').value === 'admin') $('#new-user-role').value = 'officer';
   initDashboardCharts();
   route();
 }
@@ -819,6 +934,7 @@ burger.addEventListener('click', () => { const open = !links.classList.contains(
 function showPage(name) {
   if (!currentUser) return;
   if (name === 'audit' && !canAudit()) name = 'home';
+  if (name === 'users' && !canManageUsers()) name = 'home';
   closeMenu();
   $$('.page').forEach(p => p.classList.toggle('is-visible', p.dataset.page === name));
   $$('.nav-links a').forEach(a => { const on = a.dataset.pageLink === name; a.classList.toggle('active', on); if(on) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
@@ -828,6 +944,7 @@ function showPage(name) {
   }
   if (name === 'history') loadHistory();
   if (name === 'audit') loadAudit();
+  if (name === 'users') loadUsers();
 }
 function route() {
   if (!currentUser) return;
@@ -1151,8 +1268,22 @@ $('#refresh-history').addEventListener('click',()=>loadHistory());
 
 /* ---------- Report modal + human review ---------- */
 const modal=$('#report-modal');
-function openModal(){modal.classList.add('open');modal.setAttribute('aria-hidden','false');}
-function closeModal(){modal.classList.remove('open');modal.setAttribute('aria-hidden','true');}
+const passwordModal=$('#password-modal');
+const resetPasswordModal=$('#reset-password-modal');
+function setModalOpen(el, open){ el.classList.toggle('open', open); el.setAttribute('aria-hidden', open ? 'false' : 'true'); }
+function openModal(){setModalOpen(modal, true);}
+function openPasswordModal(){
+  hideError('#password-error'); $('#password-form').reset();
+  setModalOpen(passwordModal, true);
+  setTimeout(()=>{ const el=$('#current-password'); if(el) el.focus(); }, 60);
+}
+function openResetPasswordModal(username){
+  resetPasswordUser=username; hideError('#reset-password-error'); $('#reset-password-form').reset();
+  $('#reset-password-note').textContent='Set a new password for '+username+'. The user will need it on their next sign-in.';
+  setModalOpen(resetPasswordModal, true);
+  setTimeout(()=>{ const el=$('#reset-new-password'); if(el) el.focus(); }, 60);
+}
+function closeModal(){[modal, passwordModal, resetPasswordModal].forEach(el=>setModalOpen(el, false));}
 async function openReport(caseId){
   if(!caseId)return;
   let data;
@@ -1252,13 +1383,133 @@ async function submitReview(){
 modal.addEventListener('submit',e=>{ if(e.target.id==='review-form'){ e.preventDefault(); submitReview(); } });
 modal.addEventListener('click',e=>{if(e.target===modal||e.target.closest('[data-close]'))closeModal();});
 
+/* ---------- Change own password ---------- */
+passwordModal.addEventListener('click',e=>{if(e.target===passwordModal||e.target.closest('[data-close]'))closeModal();});
+resetPasswordModal.addEventListener('click',e=>{if(e.target===resetPasswordModal||e.target.closest('[data-close]'))closeModal();});
+$('#change-password-btn').addEventListener('click', openPasswordModal);
+$('#password-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  hideError('#password-error');
+  const current = $('#current-password').value;
+  const next = $('#new-password').value;
+  const confirm = $('#confirm-password').value;
+  if(!current){ showError('#password-error','Enter your current password.'); return; }
+  if(!next || next.length < 8){ showError('#password-error','New password must be at least 8 characters.'); return; }
+  if(next !== confirm){ showError('#password-error','The new passwords do not match.'); return; }
+  const btn = $('#change-password-submit'); const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Updating password…';
+  try {
+    await api('/api/me/password', { method: 'POST', json: { currentPassword: current, newPassword: next } });
+    closeModal();
+    toast('Password updated.');
+  } catch(err) {
+    if(err.status !== 401) showError('#password-error', err.message || 'Could not change password.');
+  } finally {
+    btn.disabled = false; btn.innerHTML = old;
+  }
+});
+
+/* ---------- User management (supervisor / admin) ---------- */
+function renderUsers(){
+  $('#users-count').textContent = usersList.length + (usersList.length === 1 ? ' user' : ' users');
+  $('#users-empty').hidden = usersList.length > 0;
+  $('#users-wrap').hidden = usersList.length === 0;
+  $('#users-body').innerHTML = usersList.map(u => {
+    const self = !!currentUser && u.id === currentUser.id;
+    const active = !!u.is_active;
+    const status = active ? '<span class="badge badge-active">Active</span>' : '<span class="badge badge-inactive">Deactivated</span>';
+    const adminOnly = !!currentUser && currentUser.role !== 'admin' && u.role === 'admin';
+    let toggleDisabled = '';
+    if (self && active) toggleDisabled = ' disabled title="You cannot deactivate your own account."';
+    else if (adminOnly) toggleDisabled = ' disabled title="Only admins can change admin accounts."';
+    let resetDisabled = '';
+    if (self) resetDisabled = ' disabled title="Use the Password button in the header for your own account."';
+    else if (adminOnly) resetDisabled = ' disabled title="Only admins can reset an admin password."';
+    return `<tr><td class="mono">${esc(u.username)}${self?' <span class="badge emo-neu">You</span>':''}</td><td>${esc(u.display_name)}</td><td>${esc(u.role)}</td><td>${status}</td><td class="mono">${esc(u.last_login_at ? fmtDate(u.last_login_at) : '—')}</td><td class="mono">${esc(u.created_at ? fmtDate(u.created_at) : '—')}</td><td><div class="user-actions"><button class="btn btn-ghost btn-sm" type="button" data-reset-user="${esc(u.username)}"${resetDisabled}><i class="fa-solid fa-key"></i> Reset password</button><button class="btn btn-ghost btn-sm" type="button" data-toggle-user="${esc(u.username)}" data-active="${active?'1':'0'}"${toggleDisabled}><i class="fa-solid fa-${active?'user-slash':'user-check'}"></i> ${active?'Deactivate':'Reactivate'}</button></div></td></tr>`;
+  }).join('');
+}
+async function loadUsers(){
+  if(!canManageUsers()) return;
+  hideError('#users-error');
+  try { const data = await api('/api/users'); usersList = data.users || []; }
+  catch(e){ if(e.status !== 401) showError('#users-error', e.message || 'Could not load users.'); return; }
+  renderUsers();
+}
+$('#refresh-users').addEventListener('click', () => loadUsers());
+$('#users-body').addEventListener('click', async e => {
+  const resetBtn = e.target.closest('[data-reset-user]');
+  if(resetBtn){ openResetPasswordModal(resetBtn.dataset.resetUser); return; }
+  const toggleBtn = e.target.closest('[data-toggle-user]');
+  if(!toggleBtn) return;
+  const username = toggleBtn.dataset.toggleUser;
+  const active = toggleBtn.dataset.active === '1';
+  hideError('#users-error');
+  toggleBtn.disabled = true;
+  try {
+    await api('/api/users/' + encodeURIComponent(username) + '/status',
+                { method: 'POST', json: { active: !active } });
+    toast(username + (active ? ' deactivated.' : ' reactivated.'));
+    await loadUsers();
+  } catch(err) {
+    if(err.status !== 401) showError('#users-error', err.message || 'Could not update user.');
+    toggleBtn.disabled = false;
+  }
+});
+$('#create-user-form').addEventListener('submit', async e => {
+  e.preventDefault();
+  hideError('#create-user-error');
+  const username = $('#new-user-username').value.trim();
+  const displayName = $('#new-user-name').value.trim();
+  const role = $('#new-user-role').value;
+  const password = $('#new-user-password').value;
+  if(!username || !displayName){ showError('#create-user-error','Enter a username and display name.'); return; }
+  if(!password || password.length < 8){ showError('#create-user-error','Initial password must be at least 8 characters.'); return; }
+  const btn = $('#create-user-btn'); const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Creating…';
+  try {
+    await api('/api/users', { method: 'POST', json: { username, displayName, role, password } });
+    $('#create-user-form').reset();
+    toast('User ' + username + ' created.');
+    await loadUsers();
+  } catch(err) {
+    if(err.status !== 401) showError('#create-user-error', err.message || 'Could not create user.');
+  } finally {
+    btn.disabled = false; btn.innerHTML = old;
+  }
+});
+async function submitResetPassword(){
+  if(!resetPasswordUser) return;
+  hideError('#reset-password-error');
+  const next = $('#reset-new-password').value;
+  const confirm = $('#reset-confirm-password').value;
+  if(!next || next.length < 8){ showError('#reset-password-error','New password must be at least 8 characters.'); return; }
+  if(next !== confirm){ showError('#reset-password-error','The new passwords do not match.'); return; }
+  const btn = $('#reset-password-submit'); const old = btn.innerHTML;
+  btn.disabled = true; btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Resetting…';
+  try {
+    const target = resetPasswordUser;
+    await api('/api/users/' + encodeURIComponent(target) + '/password',
+              { method: 'POST', json: { newPassword: next } });
+    closeModal();
+    toast('Password reset for ' + target + '.');
+    await loadUsers();
+  } catch(err) {
+    if(err.status !== 401) showError('#reset-password-error', err.message || 'Could not reset password.');
+  } finally {
+    btn.disabled = false; btn.innerHTML = old;
+  }
+}
+$('#reset-password-form').addEventListener('submit', e => { e.preventDefault(); submitResetPassword(); });
+
 /* ---------- Audit log (supervisor / admin) ---------- */
 const AUDIT_LABELS = {
   login: 'Signed in', login_failed: 'Failed sign-in', logout: 'Signed out',
   consent_given: 'Consent acknowledged', analysis_run: 'Audio analysed',
   case_saved: 'Case saved', review_confirm: 'Urgency confirmed',
   review_override: 'Urgency overridden', user_created: 'User created',
-  password_changed: 'Password changed'
+  password_changed: 'Password changed', password_change_failed: 'Password change failed',
+  password_reset: 'Password reset', user_deactivated: 'User deactivated',
+  user_reactivated: 'User reactivated'
 };
 function auditDetail(ev){
   const d=ev.detail||{};
@@ -1271,6 +1522,9 @@ function auditDetail(ev){
   if(ev.action==='case_saved') return `${d.source||''} · urgency ${d.urgency||'–'} (score ${d.urgencyScore != null ? d.urgencyScore : '–'})`;
   if(ev.action==='login_failed') return 'username: ' + (d.username||'');
   if(ev.action==='user_created') return `username: ${d.username||''} · role ${d.role||''}`;
+  if(ev.action==='password_reset'||ev.action==='user_deactivated'||ev.action==='user_reactivated') return 'target username: ' + (d.username||'');
+  if(ev.action==='password_changed') return d.self ? 'Changed own password' : '';
+  if(ev.action==='password_change_failed') return d.reason || 'Current password did not match';
   return Object.keys(d).length ? JSON.stringify(d) : '';
 }
 async function loadAudit(){

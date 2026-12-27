@@ -153,7 +153,7 @@ def verify_password(password, stored):
         return False
 
 
-def create_user(username, password, display_name=None, role="officer"):
+def create_user(username, password, display_name=None, role="officer", actor_id=None):
     username = (username or "").strip()
     if not _USERNAME_RE.match(username):
         raise ValueError("Username must be 3-32 characters: letters, numbers, _ . -")
@@ -171,20 +171,74 @@ def create_user(username, password, display_name=None, role="officer"):
             (username, name, hash_password(password), role, now_iso()),
         )
         uid = cur.lastrowid
-        log_audit(conn, uid, "user_created", detail={"username": username, "role": role})
+        log_audit(conn, actor_id if actor_id is not None else uid, "user_created",
+                  detail={"username": username, "role": role})
         return uid
 
 
-def set_password(username, password):
+def set_password(username, password, actor_id=None, action="password_changed",
+                 detail=None):
+    """Set a password. When actor_id is given, attribute the audit event to that actor."""
     if not isinstance(password, str) or len(password) < 8:
         raise ValueError("Password must be at least 8 characters.")
+    username = (username or "").strip()
     with db_conn() as conn:
-        row = conn.execute("SELECT id FROM users WHERE username = ?", (username.strip(),)).fetchone()
+        row = conn.execute("SELECT id, username FROM users WHERE username = ?",
+                           (username,)).fetchone()
         if not row:
             raise ValueError("User not found.")
         conn.execute("UPDATE users SET password_hash = ? WHERE id = ?",
                      (hash_password(password), row["id"]))
-        log_audit(conn, row["id"], "password_changed")
+        event_detail = dict(detail or {})
+        if actor_id is not None:
+            event_detail.setdefault("username", row["username"])
+            event_detail.setdefault("targetUserId", row["id"])
+        log_audit(conn, actor_id if actor_id is not None else row["id"], action,
+                  detail=event_detail or None)
+
+
+def change_password(user_id, current_password, new_password):
+    """Self-service password change; requires the current password to match."""
+    if not isinstance(new_password, str) or len(new_password) < 8:
+        raise ValueError("Password must be at least 8 characters.")
+    mismatch = False
+    with db_conn() as conn:
+        row = conn.execute(
+            "SELECT id, username, password_hash FROM users WHERE id = ? AND is_active = 1",
+            (user_id,),
+        ).fetchone()
+        if not row:
+            raise ValueError("User not found.")
+        if not verify_password(current_password or "", row["password_hash"]):
+            log_audit(conn, row["id"], "password_change_failed",
+                      detail={"reason": "current password did not match"})
+            mismatch = True
+        else:
+            conn.execute("UPDATE users SET password_hash = ? WHERE id = ?",
+                         (hash_password(new_password), row["id"]))
+            log_audit(conn, row["id"], "password_changed", detail={"self": True})
+    if mismatch:
+        raise PermissionError("Current password is incorrect.")
+
+
+def set_user_active(username, active, actor_id=None):
+    """Activate or deactivate a user account without deleting its history."""
+    username = (username or "").strip()
+    with db_conn() as conn:
+        row = conn.execute("SELECT id, username, is_active FROM users WHERE username = ?",
+                           (username,)).fetchone()
+        if not row:
+            raise ValueError("User not found.")
+        new_state = 1 if active else 0
+        if int(row["is_active"]) == new_state:
+            return {"id": row["id"], "username": row["username"],
+                    "isActive": bool(new_state), "changed": False}
+        conn.execute("UPDATE users SET is_active = ? WHERE id = ?", (new_state, row["id"]))
+        log_audit(conn, actor_id if actor_id is not None else row["id"],
+                  "user_reactivated" if new_state else "user_deactivated",
+                  detail={"username": row["username"], "targetUserId": row["id"]})
+    return {"id": row["id"], "username": row["username"],
+            "isActive": bool(new_state), "changed": True}
 
 
 def list_users():
@@ -194,6 +248,16 @@ def list_users():
             "FROM users ORDER BY id"
         ).fetchall()
     return [dict(r) for r in rows]
+
+
+def get_user_by_username(username):
+    username = (username or "").strip()
+    with db_conn() as conn:
+        row = conn.execute(
+            "SELECT id, username, display_name, role, is_active, created_at, last_login_at "
+            "FROM users WHERE username = ?", (username,)
+        ).fetchone()
+    return dict(row) if row else None
 
 
 def get_user_by_id(user_id):

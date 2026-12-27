@@ -483,6 +483,65 @@ class Database(unittest.TestCase):
         self.assertIsNone(database.authenticate("officer1", "secretpass1"))
         self.assertIsNotNone(database.authenticate("officer1", "newsecret123"))
 
+    def test_account_management_helpers_and_audit(self):
+        with self.assertRaises(ValueError):
+            database.create_user("newuser", "longenough", role="root")
+
+        # Self-service password change verifies the current password and audits both outcomes.
+        with self.assertRaises(PermissionError):
+            database.change_password(self.officer_id, "wrongpass", "newsecret123")
+        self.assertEqual(database.list_audit(5)[0]["action"], "password_change_failed")
+        with self.assertRaises(ValueError):
+            database.change_password(self.officer_id, "secretpass1", "short")
+        database.change_password(self.officer_id, "secretpass1", "newsecret123")
+        event = database.list_audit(5)[0]
+        self.assertEqual((event["action"], event["userId"]), ("password_changed", self.officer_id))
+        self.assertEqual(event["detail"], {"self": True})
+        self.assertIsNone(database.authenticate("officer1", "secretpass1"))
+        self.assertIsNotNone(database.authenticate("officer1", "newsecret123"))
+
+        # Admin reset attributes the audit event to the acting supervisor/admin.
+        database.set_password("officer1", "adminset123", actor_id=self.supervisor_id,
+                              action="password_reset")
+        event = database.list_audit(5)[0]
+        self.assertEqual((event["action"], event["userId"]), ("password_reset", self.supervisor_id))
+        self.assertEqual(event["detail"]["username"], "officer1")
+        self.assertEqual(event["detail"]["targetUserId"], self.officer_id)
+        self.assertIsNone(database.authenticate("officer1", "newsecret123"))
+        self.assertIsNotNone(database.authenticate("officer1", "adminset123"))
+
+        # Creating a user for an actor records who created it.
+        uid = database.create_user("newbie", "longenough", display_name="New Bie",
+                                   role="officer", actor_id=self.supervisor_id)
+        event = database.list_audit(5)[0]
+        self.assertEqual((event["action"], event["userId"]), ("user_created", self.supervisor_id))
+        self.assertEqual(event["detail"], {"username": "newbie", "role": "officer"})
+        self.assertEqual(uid, database.get_user_by_id(uid)["id"])
+
+    def test_deactivate_and_reactivate_user(self):
+        res = database.set_user_active("officer1", False, actor_id=self.supervisor_id)
+        self.assertEqual((res["isActive"], res["changed"]), (False, True))
+        event = database.list_audit(5)[0]
+        self.assertEqual((event["action"], event["userId"]),
+                         ("user_deactivated", self.supervisor_id))
+        self.assertEqual(event["detail"]["username"], "officer1")
+        self.assertIsNone(database.get_user_by_id(self.officer_id))
+        self.assertIsNone(database.authenticate("officer1", "secretpass1"))
+
+        # Case-insensitive lookup; reactivating makes the account usable again.
+        res = database.set_user_active("OFFICER1", True, actor_id=self.supervisor_id)
+        self.assertEqual((res["isActive"], res["changed"]), (True, True))
+        self.assertEqual(database.list_audit(5)[0]["action"], "user_reactivated")
+        self.assertIsNotNone(database.authenticate("officer1", "secretpass1"))
+
+        # No duplicate audit event when the state is already unchanged.
+        before = len(database.list_audit(100))
+        res = database.set_user_active("officer1", True, actor_id=self.supervisor_id)
+        self.assertEqual((res["isActive"], res["changed"]), (True, False))
+        self.assertEqual(len(database.list_audit(100)), before)
+        with self.assertRaises(ValueError):
+            database.set_user_active("missing-user", False)
+
     def test_consent_is_recorded_and_audited(self):
         self.assertIsNone(database.latest_consent(self.officer_id))
         database.record_consent(self.officer_id, "live_recording")
@@ -711,6 +770,160 @@ class Api(unittest.TestCase):
         actions = [e["action"] for e in self.client.get("/api/audit").get_json()["events"]]
         self.assertIn("cases_exported", actions)
         self.assertIn("case_exported", actions)
+
+    def test_change_own_password_requires_current_password(self):
+        csrf = self._login("off1", "secretpass2")
+        h = {"X-CSRF-Token": csrf}
+        self.assertEqual(self.client.post("/api/me/password",
+                                          json={"currentPassword": "secretpass2",
+                                                "newPassword": "newsecret123"}).status_code, 403)
+        self.assertEqual(self.client.post("/api/me/password",
+                                          json={"currentPassword": "wrong", "newPassword": "newsecret123"},
+                                          headers=h).status_code, 400)
+        # A wrong current password must not end the session.
+        self.assertEqual(self.client.get("/api/me").status_code, 200)
+        self.assertEqual(self.client.post("/api/me/password",
+                                          json={"currentPassword": "secretpass2", "newPassword": "short"},
+                                          headers=h).status_code, 400)
+        res = self.client.post("/api/me/password",
+                               json={"currentPassword": "secretpass2", "newPassword": "newsecret123"},
+                               headers=h)
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.get_json()["ok"])
+        self.assertEqual(self.client.get("/api/me").status_code, 200)
+
+        # Old password no longer works; the new one does.
+        other = backend_app.app.test_client()
+        self.assertEqual(other.post("/api/login",
+                                    json={"username": "off1", "password": "secretpass2"}).status_code, 401)
+        self.assertEqual(other.post("/api/login",
+                                    json={"username": "off1", "password": "newsecret123"}).status_code, 200)
+
+        self._login("admin1", "secretpass1")
+        events = self.client.get("/api/audit").get_json()["events"]
+        actions = [e["action"] for e in events]
+        self.assertIn("password_change_failed", actions)
+        self.assertIn("password_changed", actions)
+        changed = next(e for e in events if e["action"] == "password_changed")
+        self.assertEqual(changed["username"], "off1")
+        self.assertEqual(changed["detail"], {"self": True})
+
+    def test_user_management_permissions_and_actions(self):
+        self.assertEqual(self.client.get("/api/users").status_code, 401)
+        csrf_off = self._login("off1", "secretpass2")
+        h_off = {"X-CSRF-Token": csrf_off}
+        self.assertEqual(self.client.get("/api/users").status_code, 403)
+        self.assertEqual(self.client.post("/api/users",
+                                          json={"username": "blocked", "displayName": "Blocked",
+                                                "role": "officer", "password": "longenough"},
+                                          headers=h_off).status_code, 403)
+        self.assertEqual(self.client.post("/api/users/admin1/status", json={"active": False},
+                                          headers=h_off).status_code, 403)
+        self.assertEqual(self.client.post("/api/users/admin1/password",
+                                          json={"newPassword": "longenough"},
+                                          headers=h_off).status_code, 403)
+
+        csrf = self._login("admin1", "secretpass1")
+        h = {"X-CSRF-Token": csrf}
+        users = self.client.get("/api/users").get_json()["users"]
+        self.assertEqual({u["username"] for u in users}, {"admin1", "off1"})
+        self.assertTrue(all("password_hash" not in u for u in users))
+        self.assertTrue(all("display_name" in u and "is_active" in u for u in users))
+
+        # Validation errors reuse the same database rules as manage.py.
+        for bad in (
+            {"username": "x", "displayName": "X", "role": "officer", "password": "longenough"},
+            {"username": "validname", "displayName": "Valid", "role": "superuser", "password": "longenough"},
+            {"username": "validname", "displayName": "Valid", "role": "officer", "password": "short"},
+            {"username": "off1", "displayName": "Dup", "role": "officer", "password": "longenough"},
+        ):
+            self.assertEqual(self.client.post("/api/users", json=bad, headers=h).status_code, 400)
+
+        created = self.client.post("/api/users", json={
+            "username": "new_officer", "displayName": "New Officer",
+            "role": "officer", "password": "newpass123"}, headers=h)
+        self.assertEqual(created.status_code, 201)
+        new_id = created.get_json()["id"]
+        created_sup = self.client.post("/api/users", json={
+            "username": "sup2", "displayName": "Supervisor Two",
+            "role": "supervisor", "password": "suppass123"}, headers=h)
+        self.assertEqual(created_sup.status_code, 201)
+
+        # New accounts can sign in immediately; supervisors can view user management
+        # but cannot escalate privileges or alter admin accounts.
+        sup_client = backend_app.app.test_client()
+        sup_csrf = sup_client.post("/api/login", json={
+            "username": "sup2", "password": "suppass123"}).get_json()["csrf"]
+        sup_h = {"X-CSRF-Token": sup_csrf}
+        self.assertEqual(sup_client.get("/api/users").status_code, 200)
+        self.assertEqual(sup_client.post("/api/users", json={
+            "username": "supmadeadmin", "displayName": "Nope",
+            "role": "admin", "password": "longenough"}, headers=sup_h).status_code, 403)
+        self.assertEqual(sup_client.post("/api/users/admin1/status",
+                                          json={"active": False}, headers=sup_h).status_code, 403)
+        self.assertEqual(sup_client.post("/api/users/admin1/password",
+                                          json={"newPassword": "hijacked123"},
+                                          headers=sup_h).status_code, 403)
+        self.assertEqual(sup_client.post("/api/users", json={
+            "username": "sup_made_officer", "displayName": "Officer Made",
+            "role": "officer", "password": "longenough"}, headers=sup_h).status_code, 201)
+        worker = backend_app.app.test_client()
+        self.assertEqual(worker.post("/api/login", json={
+            "username": "new_officer", "password": "newpass123"}).status_code, 200)
+
+        # Deactivate locks out login and existing sessions; reactivate restores access.
+        self.assertEqual(self.client.post("/api/users/new_officer/status",
+                                          json={"active": "no"}, headers=h).status_code, 400)
+        res = self.client.post("/api/users/new_officer/status",
+                               json={"active": False}, headers=h)
+        self.assertEqual(res.status_code, 200)
+        self.assertFalse(res.get_json()["user"]["isActive"])
+        self.assertEqual(worker.get("/api/me").status_code, 401)
+        self.assertEqual(backend_app.app.test_client().post("/api/login", json={
+            "username": "new_officer", "password": "newpass123"}).status_code, 401)
+        res = self.client.post("/api/users/new_officer/status",
+                               json={"active": True}, headers=h)
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.get_json()["user"]["isActive"])
+        self.assertEqual(backend_app.app.test_client().post("/api/login", json={
+            "username": "new_officer", "password": "newpass123"}).status_code, 200)
+
+        # Self-deactivation is refused; own password reset uses the self-service endpoint.
+        self.assertEqual(self.client.post("/api/users/admin1/status",
+                                          json={"active": False}, headers=h).status_code, 400)
+        self.assertEqual(self.client.post("/api/users/admin1/password",
+                                          json={"newPassword": "resetpass123"},
+                                          headers=h).status_code, 400)
+        self.assertEqual(self.client.post("/api/users/new_officer/password",
+                                          json={"newPassword": "short"}, headers=h).status_code, 400)
+        self.assertEqual(self.client.post("/api/users/missing-user/password",
+                                          json={"newPassword": "resetpass123"},
+                                          headers=h).status_code, 400)
+
+        reset = self.client.post("/api/users/new_officer/password",
+                                 json={"newPassword": "resetpass123"}, headers=h)
+        self.assertEqual(reset.status_code, 200)
+        self.assertEqual(backend_app.app.test_client().post("/api/login", json={
+            "username": "new_officer", "password": "newpass123"}).status_code, 401)
+        self.assertEqual(backend_app.app.test_client().post("/api/login", json={
+            "username": "new_officer", "password": "resetpass123"}).status_code, 200)
+
+        self._login("admin1", "secretpass1")
+        events = self.client.get("/api/audit").get_json()["events"]
+        actions = [e["action"] for e in events]
+        for action in ("user_created", "user_deactivated", "user_reactivated", "password_reset"):
+            self.assertIn(action, actions)
+        reset_event = next(e for e in events if e["action"] == "password_reset")
+        self.assertEqual(reset_event["username"], "admin1")
+        self.assertEqual(reset_event["detail"]["username"], "new_officer")
+        self.assertEqual(reset_event["detail"]["targetUserId"], new_id)
+        created_event = next(e for e in events
+                             if e["action"] == "user_created"
+                             and e["detail"].get("username") == "new_officer")
+        self.assertEqual(created_event["username"], "admin1")
+        deactivated = next(e for e in events if e["action"] == "user_deactivated")
+        self.assertEqual(deactivated["username"], "admin1")
+        self.assertEqual(deactivated["detail"]["username"], "new_officer")
 
 
 if __name__ == "__main__":

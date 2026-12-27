@@ -3,13 +3,15 @@
 Real-time and recorded call analysis that gives officers an **indicative** urgency signal.
 Emotion predictions are **not evidence** of intent, honesty or guilt. A human always decides.
 
-> **Status: Steps 1–3 complete.**
+> **Status: Steps 1–4 complete.**
 > Done: fixes, emotion2vec+ model, live analysis, uploaded-call timeline, urgency scoring,
 > unit tests, evaluation script, **officer login (PBKDF2-hashed passwords), SQLite metadata
 > history (replacing `localStorage`), human confirm/override reviews with required notes,
 > consent recording and an audit log (who / what / when)**, login rate limiting, case export
-> (CSV + per-case Markdown report) and a small validation on public Hindi/Marathi/Indian-English
-> speech clips (see Validation below; not real call data).
+> (CSV + per-case Markdown report), a small validation on public Hindi/Marathi/Indian-English
+> speech clips (see Validation below; not real call data), and **web-based password change
+> plus a supervisor/admin user-management screen (create, deactivate/reactivate, reset
+> password), all audited**.
 > Audio is still never stored; only analysis metadata, review notes and account/audit events
 > live in `data/sera.sqlite3` (gitignored).
 
@@ -59,13 +61,28 @@ Notes on the review workflow:
 | Case export | `GET /api/cases/export.csv` exports all saved cases (metadata, model output, effective urgency and latest review) as UTF-8 CSV with spreadsheet-formula-injection protection; `GET /api/cases/<caseId>/report.md` exports a single case as a Markdown report. Both require login, audit (`cases_exported` / `case_exported`) and never include audio |
 | Frontend | History toolbar has **Export CSV**; each case report has **Export report** |
 
+## What changed in Step 4 (web password change, user management)
+
+| Item | Where / behaviour |
+|---|---|
+| Change own password | Header **Password** button opens a form that requires the current password, then a new password (min 8 characters) with confirmation. `POST /api/me/password` reuses `database.change_password` (same PBKDF2 hashing) and requires login + CSRF. Success audits `password_changed`; a wrong current password returns HTTP 400 without logging the user out and audits `password_change_failed` |
+| User management screen | **Users** nav page, visible and accessible only to `supervisor` and `admin` roles (officers get 403 from the API and are redirected away from the page). Lists accounts with username, name, role, active status, last sign-in and creation time |
+| Create user | Form with username, display name, role and initial password; calls `POST /api/users`, which reuses `database.create_user` validation/hashing and audits `user_created` attributed to the acting supervisor/admin |
+| Deactivate / reactivate | Per-user button calls `POST /api/users/<username>/status` with `{active: true/false}`. Deactivated users cannot sign in and their existing sessions stop working; accounts are never deleted, so case/review history stays intact. Self-deactivation is blocked. Audits `user_deactivated` / `user_reactivated` |
+| Reset another user's password | Per-user **Reset password** button opens a modal and calls `POST /api/users/<username>/password` with `{newPassword}`. The target must be another user (use Change password for your own account). Reuses `database.set_password` and audits `password_reset` attributed to the actor with the target username in the detail. Existing sessions of the target are not forcibly signed out by a reset (deactivation does that) |
+| Role limits | Supervisors see and use the Users page, but only admins can create admin accounts or deactivate/reset an admin account; the API enforces this with `403`, and the UI disables those controls. Since self-deactivation is refused, an active admin cannot lock out the last admin |
+
+Account-management notes:
+- All mutating calls require the existing logged-in session and `X-CSRF-Token`; APIs are role-gated server-side, not just hidden in the UI.
+- Passwords are never returned by the user list API and are still stored only as PBKDF2-HMAC-SHA256 hashes.
+
 ## Files
 
 ```
 backend/app.py             Flask + Socket.IO server, auth/CSRF, API routes, live events
 backend/config.py          ALL weights, thresholds, limits, DB/session settings
-backend/database.py        SQLite schema + users, consents, cases, reviews, audit, dashboard
-backend/manage.py          CLI to create users / reset passwords / list accounts
+backend/database.py        SQLite schema + users, consents, cases, reviews, audit, dashboard, account helpers
+backend/manage.py          CLI to create users / reset passwords / list accounts (web UI covers the same actions)
 backend/emotion_model.py   FunASR wrapper + label mapping ("生气/angry" -> angry)
 backend/audio_utils.py     ffmpeg decode, windowing, silence gate, measured features
 backend/urgency.py         0-100 causal sustained urgency + plain explanation
@@ -136,10 +153,11 @@ data/                      created at runtime: sera.sqlite3 + secret.key (gitign
 ## API overview
 
 Public: `GET /`, `/static/*`, `/health`, `/config`.
-Auth: `POST /api/login`, `POST /api/logout`, `GET /api/me`, `POST /api/consent`.
+Auth: `POST /api/login`, `POST /api/logout`, `GET /api/me`, `POST /api/consent`, `POST /api/me/password`.
 `POST /api/login` returns `429` with a `Retry-After` header and `{"retryAfter": seconds}` after too many failed attempts for that username or client IP.
+`POST /api/me/password` takes `{"currentPassword", "newPassword"}` and requires login + `X-CSRF-Token`; a wrong current password returns `400` so the existing session stays usable.
 Requires login (and `X-CSRF-Token` on POST): `POST /analyse`, `POST /api/cases`, `GET /api/cases`, `GET /api/cases/export.csv`, `GET /api/cases/<caseId>`, `GET /api/cases/<caseId>/report.md`, `POST /api/cases/<caseId>/review`, `GET /api/dashboard`.
-Supervisor/admin only: `GET /api/audit`.
+Supervisor/admin only: `GET /api/audit`, `GET /api/users`, `POST /api/users` (`{username, displayName, role, password}` -> 201), `POST /api/users/<username>/status` (`{active: true|false}`), `POST /api/users/<username>/password` (`{newPassword}`). The user-management POSTs require login + `X-CSRF-Token`; resetting your own password through the admin route is refused, and you cannot deactivate your own account. Supervisors cannot create admin accounts or deactivate/reset an admin account (`403`).
 Live Socket.IO (`/socket.io`): the handshake is rejected unless the session belongs to an active user.
 Exports contain metadata, model output and human review history only — audio is never stored or exported. CSV cells starting with `=`, `+`, `-`, `@`, tab or carriage return are prefixed with `'` before quoting so spreadsheet apps do not run them as formulas.
 
@@ -178,11 +196,11 @@ These are reasoned starting values, checked for sensitivity on the small public 
 
 ## What has and has not been run (be aware)
 
-- **Unit tests:** `tests/test_core.py` includes urgency, audio, database (users, consent, cases, reviews, audit, dashboard), validation metric helpers, login rate limiter, export formatting and Flask API tests (auth, CSRF, rate-limit 429, save/review/audit, exports). Run with `python -m unittest discover -s tests -p "test_core.py" -v`. API tests need Flask installed.
+- **Unit tests:** `tests/test_core.py` includes urgency, audio, database (users, consents, cases, reviews, audit, dashboard, password change/reset, deactivate/reactivate), validation metric helpers, login rate limiter, export formatting and Flask API tests (auth, CSRF, 403 role checks and supervisor/admin boundary, rate-limit 429, password change, user management, save/review/audit, exports). Run with `python -m unittest discover -s tests -p "test_core.py" -v`. API tests need Flask installed.
 - **End-to-end smoke test:** `tests/smoke_test.py` logs in, sends a synthetic 6 s tone to `/analyse` and checks the result shape.
 - **RAVDESS evaluation:** `evaluation/ravdess_results.md` was produced by running `evaluate_ravdess.py` on 140 clips (see Evaluation above).
 - **Regional-language validation:** `evaluation/validation_results.md` was produced by running `validate_urgency.py` on 108 public clips (see Validation above). It covers small acted Hindi/Urdu, weak-tagged Hindi narration, neutral Marathi read speech and mixed-tone Indian English. It is **not** real call data, and it found weak acted Hindi/Urdu accuracy, false alarms on neutral Marathi, and a confidence flag that did not warn on the acted Hindi/Urdu errors.
-- **Real browser session:** please verify login, consent, live recording, save, reviewing, export buttons and the audit page manually in Chrome/Edge on your machine.
+- **Real browser session:** please verify login, consent, live recording, save, reviewing, export buttons, password change, the Users page (create, deactivate/reactivate, reset password), the audit page and logout manually in Chrome/Edge on your machine.
 - The FunASR call (`AutoModel.generate` with a NumPy array, `labels`/`scores` keys) follows the documented emotion2vec+ usage; if the array input fails, the code falls back to a temporary WAV automatically.
 - The exact English label strings from FunASR were not observed; the mapper is covered by unit tests for the expected formats.
 - Accuracy figures exist for RAVDESS (acted studio English) and the small public validation set above. Accuracy on **real Hindi, Marathi, Indian-accent or phone-quality cybercrime calls has not been measured**, and some neutral Marathi read clips were falsely flagged.

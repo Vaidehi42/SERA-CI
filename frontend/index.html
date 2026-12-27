@@ -222,6 +222,7 @@ tbody tr:last-child td{border-bottom:none}
 .save-row{display:flex;justify-content:flex-end;margin-top:8px}
 .chart-small{position:relative;height:280px;width:100%}
 .history-toolbar{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.history-actions{display:flex;gap:10px;flex-wrap:wrap}
 .history-count{color:var(--muted);font-size:.95rem}
 .empty-state{text-align:center;padding:70px 20px}
 .empty-state i{font-size:2.8rem;color:var(--red);filter:drop-shadow(0 0 12px rgba(255,48,48,.5));margin-bottom:18px}
@@ -298,6 +299,7 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
   .card,.feature-card,.about-card,.step-card{padding:22px}
   .ethics{padding:22px}
   .history-toolbar .btn{width:100%}
+  .history-actions{width:100%}
   .toast{left:20px;right:20px;bottom:16px;text-align:center}
   .modal-card{padding:22px}
   .chart-box{height:260px}
@@ -600,7 +602,10 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
     <div class="glass card">
       <div class="history-toolbar">
         <span class="history-count" id="history-count">0 records</span>
-        <button class="btn btn-ghost btn-sm" id="refresh-history" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        <div class="history-actions">
+          <a class="btn btn-ghost btn-sm" id="export-cases" href="/api/cases/export.csv" download><i class="fa-solid fa-file-csv"></i> Export CSV</a>
+          <button class="btn btn-ghost btn-sm" id="refresh-history" type="button"><i class="fa-solid fa-rotate"></i> Refresh</button>
+        </div>
       </div>
       <div id="history-wrap" class="table-wrap" hidden>
         <table>
@@ -1174,7 +1179,7 @@ function renderReport(a){
   const reviewsHtml=reviews.length?reviews.map(reviewItem).join(''):'<p class="indicator-note" style="margin-top:0">No human review recorded yet.</p>';
   const overrideOptions=['Low','Medium','High'].map(l=>`<option value="${l}"${l!==eff?'':' disabled'}>${l}</option>`).join('');
   const firstDifferent=['Low','Medium','High'].find(l=>l!==eff)||'Low';
-  $('#report-body').innerHTML=`<div class="modal-head"><h3 class="mono" id="report-title" style="font-size:1.15rem">${esc(a.caseId)}</h3><button class="icon-btn" data-close aria-label="Close report"><i class="fa-solid fa-xmark"></i></button></div>
+  $('#report-body').innerHTML=`<div class="modal-head"><h3 class="mono" id="report-title" style="font-size:1.15rem">${esc(a.caseId)}</h3><div class="history-actions"><a class="btn btn-ghost btn-sm" href="/api/cases/${encodeURIComponent(a.caseId)}/report.md" download><i class="fa-solid fa-download"></i> Export report</a><button class="icon-btn" data-close aria-label="Close report"><i class="fa-solid fa-xmark"></i></button></div></div>
   <dl class="report-meta">
     <div><dt>Date and time</dt><dd>${esc(fmtDate(a.createdAt))}</dd></div>
     <div><dt>Saved by</dt><dd>${esc(createdBy)}</dd></div>

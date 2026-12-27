@@ -18,6 +18,7 @@ from flask_socketio import SocketIO, emit
 import audio_utils
 import config
 import database
+import exporting
 import pipeline
 import rate_limit
 import urgency
@@ -288,7 +289,7 @@ def analyse():
     return jsonify(result)
 
 
-# ----------------------------------------------------------------- cases ---
+# ------------------------------------------------------------------ cases ---
 @app.post("/api/cases")
 @login_required()
 def api_save_case():
@@ -309,6 +310,32 @@ def api_list_cases():
     except (TypeError, ValueError):
         limit = 500
     return jsonify({"cases": database.list_cases(limit)})
+
+
+@app.get("/api/cases/export.csv")
+@login_required()
+def api_export_cases():
+    rows = database.export_case_rows()
+    database.audit_event(g.user["id"], "cases_exported",
+                         detail={"format": "csv", "count": len(rows)})
+    resp = app.response_class(exporting.cases_csv(rows), content_type="text/csv; charset=utf-8")
+    resp.headers["Content-Disposition"] = (
+        'attachment; filename="sera-cases-%s.csv"' % datetime.date.today().isoformat())
+    return resp
+
+
+@app.get("/api/cases/<case_id>/report.md")
+@login_required()
+def api_export_case_report(case_id):
+    case = database.get_case(case_id)
+    if not case:
+        return jsonify({"error": "Case not found."}), 404
+    database.audit_event(g.user["id"], "case_exported", case_id=case_id,
+                         detail={"format": "markdown"})
+    resp = app.response_class(exporting.case_report_markdown(case),
+                              content_type="text/markdown; charset=utf-8")
+    resp.headers["Content-Disposition"] = 'attachment; filename="%s-report.md"' % case["caseId"]
+    return resp
 
 
 @app.get("/api/cases/<case_id>")

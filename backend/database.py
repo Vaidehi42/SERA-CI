@@ -445,6 +445,36 @@ def list_cases(limit=500):
     return out
 
 
+def export_case_rows():
+    """All saved cases flattened for CSV export, with the latest human review decision."""
+    with db_conn() as conn:
+        rows = conn.execute(
+            "SELECT c.*, u.username AS created_by_username, u.display_name AS created_by_name "
+            "FROM cases c JOIN users u ON u.id = c.created_by "
+            "ORDER BY c.created_at DESC, c.rowid DESC"
+        ).fetchall()
+        out = []
+        for row in rows:
+            latest = _latest_review(conn, row["id"])
+            out.append({
+                "caseId": row["id"], "createdAt": row["created_at"],
+                "createdBy": row["created_by_username"],
+                "createdByName": row["created_by_name"],
+                "source": row["source"], "durationSeconds": row["duration"],
+                "dominant": row["dominant"], "dominantLabel": row["dominant_label"],
+                "confidence": row["confidence"], "uncertain": bool(row["uncertain"]),
+                "model": row["model"] or "",
+                "modelUrgency": row["urgency"], "urgencyScore": row["urgency_score"],
+                "effectiveUrgency": latest["urgencyTo"] if latest else row["urgency"],
+                "action": row["action"] or "",
+                "reviewDecision": latest["decision"] if latest else "",
+                "reviewedBy": latest["user"]["username"] if latest else "",
+                "reviewedAt": latest["createdAt"] if latest else "",
+                "reviewNote": latest["note"] if latest else "",
+            })
+    return out
+
+
 def save_review(user_id, case_id, decision, urgency, note):
     decision = (decision or "").strip().lower()
     if decision not in ("confirm", "override"):

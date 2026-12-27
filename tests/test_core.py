@@ -23,6 +23,7 @@ import audio_utils
 import config
 import database
 import emotion_model
+import exporting
 import pipeline
 import rate_limit
 import urgency
@@ -266,6 +267,57 @@ class LoginRateLimiterTests(unittest.TestCase):
         for i in range(50):
             limiter.record_failure("alice", "10.0.0.1")
         self.assertEqual(limiter.retry_after("alice", "10.0.0.1"), 0)
+
+
+class ExportingTests(unittest.TestCase):
+    def test_csv_formula_injection_is_neutralised(self):
+        for raw in ("=1+1", "=cmd|' /C calc'!A0", "+SUM(A1)", "-2+3", "@SUM(A1)",
+                    "\t=1", "  =1"):
+            self.assertEqual(exporting.csv_safe(raw), "'" + raw)
+        self.assertEqual(exporting.csv_safe("normal note"), "normal note")
+        self.assertEqual(exporting.csv_safe(42), 42)
+        self.assertEqual(exporting.csv_safe(False), "false")
+        self.assertEqual(exporting.csv_safe(None), "")
+
+    def test_cases_csv_has_bom_columns_and_escaped_cells(self):
+        csv_text = exporting.cases_csv([{
+            "caseId": "SERA-2026-ABCDEF", "createdAt": "2026-01-02T03:04:05+00:00",
+            "createdBy": "off1", "createdByName": "Officer One", "source": "Uploaded",
+            "durationSeconds": 8.0, "dominant": "fea", "dominantLabel": "Fearful",
+            "confidence": 80, "uncertain": False, "model": "test-model",
+            "modelUrgency": "High", "urgencyScore": 70, "effectiveUrgency": "Low",
+            "action": "Escalate", "reviewDecision": "override", "reviewedBy": "sup1",
+            "reviewedAt": "2026-01-02T04:00:00+00:00",
+            "reviewNote": "=HYPERLINK(\"http://example.invalid\",\"click\")\nsecond line",
+        }])
+        self.assertTrue(csv_text.startswith("\ufeff"))
+        rows = list(__import__("csv").reader(io.StringIO(csv_text.lstrip("\ufeff"))))
+        self.assertEqual(rows[0], exporting.CSV_COLUMNS)
+        self.assertEqual(len(rows), 2)
+        row = dict(zip(rows[0], rows[1]))
+        self.assertEqual(row["caseId"], "SERA-2026-ABCDEF")
+        self.assertEqual(row["uncertain"], "false")
+        self.assertEqual(row["effectiveUrgency"], "Low")
+        self.assertEqual(row["modelUrgency"], "High")
+        self.assertTrue(row["reviewNote"].startswith("'=HYPERLINK"))
+        self.assertNotIn("audio", row)
+
+    def test_case_report_markdown_contains_review_and_no_audio(self):
+        case = sample_case(urgency="Medium")
+        case["reviews"] = [{
+            "decision": "override", "urgencyFrom": "Medium", "urgencyTo": "High",
+            "note": "Caller escalated\nsecond line", "createdAt": "2026-01-02T04:00:00+00:00",
+            "user": {"username": "sup1", "displayName": "Supervisor"},
+        }]
+        case["effectiveUrgency"] = "High"
+        md = exporting.case_report_markdown(case, generated_at="2026-01-02T05:00:00+00:00")
+        self.assertIn(case["caseId"], md)
+        self.assertIn("High (human override)", md)
+        self.assertIn("Supervisor", md)
+        self.assertIn("> Caller escalated", md)
+        self.assertIn("> second line", md)
+        self.assertIn("not evidence of intent", md.lower())
+        self.assertIn("Audio is not stored", md)
 
 
 class ValidationMetrics(unittest.TestCase):
@@ -611,6 +663,54 @@ class Api(unittest.TestCase):
         # Two post-success failures must not trigger a 3-failure lockout.
         self.assertEqual(self.client.post("/api/login",
                                           json={"username": "off1", "password": "secretpass2"}).status_code, 200)
+
+    def test_export_csv_report_and_audit(self):
+        self.assertEqual(self.client.get("/api/cases/export.csv").status_code, 401)
+        csrf = self._login("off1", "secretpass2")
+        h = {"X-CSRF-Token": csrf}
+        payload = sample_case(case_id="SERA-2026-A1B2C3", urgency="High")
+        self.assertEqual(self.client.post("/api/cases", json=payload, headers=h).status_code, 201)
+        review = self.client.post(
+            "/api/cases/%s/review" % payload["caseId"],
+            json={"decision": "override", "urgency": "Low",
+                  "note": "=cmd|' /C calc'!A0\nReviewed by phone"}, headers=h)
+        self.assertEqual(review.status_code, 201)
+
+        res = self.client.get("/api/cases/export.csv")
+        self.assertEqual(res.status_code, 200)
+        self.assertTrue(res.content_type.startswith("text/csv"))
+        self.assertIn("attachment", res.headers.get("Content-Disposition", ""))
+        self.assertIn("sera-cases-", res.headers.get("Content-Disposition", ""))
+        text = res.get_data().decode("utf-8")
+        self.assertTrue(text.startswith("\ufeff"))
+        import csv as _csv
+        rows = list(_csv.reader(io.StringIO(text.lstrip("\ufeff"))))
+        self.assertEqual(rows[0], exporting.CSV_COLUMNS)
+        row = dict(zip(rows[0], rows[1]))
+        self.assertEqual(row["caseId"], payload["caseId"])
+        self.assertEqual(row["modelUrgency"], "High")
+        self.assertEqual(row["effectiveUrgency"], "Low")
+        self.assertEqual(row["reviewDecision"], "override")
+        self.assertEqual(row["reviewedBy"], "off1")
+        self.assertTrue(row["reviewNote"].startswith("'=cmd"))
+        self.assertIn("Reviewed by phone", row["reviewNote"])
+        self.assertEqual(row["uncertain"], "false")
+
+        report = self.client.get("/api/cases/%s/report.md" % payload["caseId"])
+        self.assertEqual(report.status_code, 200)
+        self.assertTrue(report.content_type.startswith("text/markdown"))
+        self.assertIn("SERA-2026-A1B2C3-report.md", report.headers.get("Content-Disposition", ""))
+        md = report.get_data().decode("utf-8")
+        self.assertIn("SERA-2026-A1B2C3", md)
+        self.assertIn("Low (human override)", md)
+        self.assertIn("=cmd|' /C calc'!A0", md)
+        self.assertIn("not evidence", md.lower())
+        self.assertEqual(self.client.get("/api/cases/SERA-2026-NOPE00/report.md").status_code, 404)
+
+        self._login("admin1", "secretpass1")
+        actions = [e["action"] for e in self.client.get("/api/audit").get_json()["events"]]
+        self.assertIn("cases_exported", actions)
+        self.assertIn("case_exported", actions)
 
 
 if __name__ == "__main__":

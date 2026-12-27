@@ -1,17 +1,16 @@
 """
 Evaluation-only launcher for SERA·CI performance tests.
 
-This does not change the normal server (`backend/app.py`). By default it starts
-the app exactly as usual. `--single-thread-handlers` sets Flask-SocketIO's
-`async_handlers=False` before starting, so Socket.IO events are processed on the
-connection's reader thread instead of spawning a new thread for every
-`audio_window` event. That flag exists only to run the diagnostic experiment
-described in `evaluation/live_performance_results.md`; it is NOT the default
-production behaviour.
+This starts the same app as `backend/app.py`, with the same configuration.
+Production now sets Flask-SocketIO `async_handlers=False` in `backend/app.py`, so
+Socket.IO events are processed on each connection's reader thread instead of
+spawning a new thread for every `audio_window` event. The
+`--single-thread-handlers` flag is kept as an idempotent compatibility option so
+the historical diagnostic command in `evaluation/live_performance_results.md`
+still works.
 
 Run from the project root:
   python evaluation/perf_server.py
-  python evaluation/perf_server.py --single-thread-handlers
 """
 import argparse
 import os
@@ -27,12 +26,12 @@ import app as backend  # noqa: E402
 def main():
     parser = argparse.ArgumentParser(description="SERA·CI performance-test server launcher")
     parser.add_argument("--single-thread-handlers", action="store_true",
-                        help="diagnostic only: disable Flask-SocketIO async_handlers "
-                             "(one reusable reader thread per connection)")
+                        help="compatibility no-op: production already sets "
+                             "Flask-SocketIO async_handlers=False")
     args = parser.parse_args()
     if args.single_thread_handlers:
-        backend.socketio.server.async_handlers = False
-        backend.log.info("Performance diagnostic: Flask-SocketIO async_handlers=False")
+        backend.log.info("Socket.IO async_handlers is %s (production sets False)",
+                         backend.socketio.server.async_handlers)
     backend.ensure_db()
     if config.PRELOAD_MODEL:
         try:

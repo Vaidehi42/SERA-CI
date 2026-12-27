@@ -64,8 +64,12 @@ app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = config.COOKIE_SECURE
 app.config["PERMANENT_SESSION_LIFETIME"] = datetime.timedelta(hours=config.SESSION_HOURS)
 # cors_allowed_origins=None => same-origin only (no wildcard CORS). The page is served by this same server.
+# async_handlers=False: handle Socket.IO events on each connection's reader thread instead of
+# spawning a fresh thread per event. Flask-SocketIO's default True created a new thread for
+# every audio_window; private committed memory grew ~55 MB/window in the live performance test
+# (evaluation/live_performance_results.md). Per-event handlers still queue on the model lock.
 socketio = SocketIO(app, async_mode="threading", cors_allowed_origins=None,
-                    max_http_buffer_size=2 * 1024 * 1024)
+                    async_handlers=False, max_http_buffer_size=2 * 1024 * 1024)
 # When deployed behind one trusted HTTPS reverse proxy, honour its forwarded
 # client IP / scheme / host headers. Leave off for direct local use.
 if config.TRUST_PROXY:

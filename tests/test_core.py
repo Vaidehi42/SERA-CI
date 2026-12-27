@@ -702,6 +702,11 @@ class Api(unittest.TestCase):
         self.assertEqual(res.status_code, 200)
         return res.get_json()["csrf"]
 
+    def test_socketio_handlers_do_not_spawn_a_thread_per_event(self):
+        # Regression guard for the live-performance memory growth: each event should
+        # run on its connection's reader thread, not a new thread per audio window.
+        self.assertIs(backend_app.socketio.server.async_handlers, False)
+
     def test_login_required_and_api_flow(self):
         self.assertEqual(self.client.post("/api/login", json={"username": "off1", "password": "bad"}).status_code, 401)
         self.assertEqual(self.client.get("/api/cases").status_code, 401)

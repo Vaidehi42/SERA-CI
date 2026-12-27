@@ -26,7 +26,16 @@
 }
 *{box-sizing:border-box;margin:0;padding:0}
 [hidden]{display:none !important}
-html{scroll-behavior:smooth;-webkit-text-size-adjust:100%}
+html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;background-color:var(--bg)}
+/* Dark scrollbars to match the theme (Chromium/WebKit + Firefox). */
+::-webkit-scrollbar{width:10px;height:10px}
+::-webkit-scrollbar-track{background:#090505}
+::-webkit-scrollbar-thumb{background:linear-gradient(180deg,var(--crimson),#7A0A18);border:2px solid #090505;border-radius:999px}
+::-webkit-scrollbar-thumb:hover{background:var(--red)}
+::-webkit-scrollbar-corner{background:#090505}
+@supports not selector(::-webkit-scrollbar){
+  html,.modal-card{scrollbar-width:thin;scrollbar-color:var(--crimson) #090505}
+}
 body{
   background-color:var(--bg);
   background-image:

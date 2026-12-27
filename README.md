@@ -11,8 +11,10 @@ Emotion predictions are **not evidence** of intent, honesty or guilt. A human al
 > (CSV + per-case Markdown report), a small validation on public Hindi/Marathi/Indian-English
 > speech clips (see Validation below; not real call data), **web-based password change
 > plus a supervisor/admin user-management screen (create, deactivate/reactivate, reset
-> password), all audited**, and **deployment readiness: HTTPS/reverse-proxy setup, filtered
-> audit log, and SQLite backup/restore tooling**.
+> password), all audited**, **deployment readiness: HTTPS/reverse-proxy setup, filtered
+> audit log, and SQLite backup/restore tooling**, and a **live-analysis performance evaluation**
+> (it found a committed-memory growth issue in the default server and that 3 concurrent
+> sessions saturate the model lock — see Live analysis performance below).
 > Audio is still never stored; only analysis metadata, review notes and account/audit events
 > live in `data/sera.sqlite3` (gitignored).
 
@@ -110,6 +112,10 @@ evaluation/ravdess_results.md    saved evaluation report
 evaluation/download_validation_data.py   downloader for the public validation clips
 evaluation/validate_urgency.py   regional-language validation run + threshold sensitivity report
 evaluation/validation_results.md  saved validation report (read its limitations)
+evaluation/live_performance.py   live Socket.IO latency/memory benchmark (evaluation only)
+evaluation/perf_server.py        evaluation-only launcher with optional diagnostic flag
+evaluation/live_performance_results.md   saved live performance report (read its limitations)
+evaluation/live_performance_results.json consolidated raw live benchmark data
 data/                      created at runtime: sera.sqlite3 + secret.key (gitignored)
 ```
 
@@ -404,6 +410,7 @@ Deployment notes:
 - `X-Forwarded-Proto` is trusted only because `SERA_TRUST_PROXY=1`; keep `SERA_HOST=127.0.0.1` and firewall port `5000` so clients cannot bypass nginx and spoof forwarded headers.
 - `SERA_COOKIE_SECURE=1` requires HTTPS. If you test the backend directly on `http://127.0.0.1:5000`, temporarily set it to `0` or logins will not stick.
 - This guide runs the included single-process Werkzeug/Flask-SocketIO server behind nginx. That is suitable for a small controlled pilot, not a hardened multi-worker public deployment. Keep one instance because model memory, live session state and rate-limit counters are per process.
+- Before a long live pilot, read **Live analysis performance** below: the default server's committed private memory grows while live windows are processed (roughly 55 MB per window on the test laptop), and 3 concurrent sessions queue behind the single model lock. The diagnostic `async_handlers=False` option is documented there but is **not** enabled in `backend/app.py`.
 - Login rate-limit state is in memory and resets when the service restarts; add edge rate limiting at nginx/proxy if you need it to survive restarts.
 
 ### 3. Backups and restore
@@ -479,6 +486,31 @@ Run `python evaluation/download_validation_data.py` (downloads 108 clips into gi
 
 **Thresholds were left unchanged** (`MEDIUM_THRESHOLD=30`, `HIGH_THRESHOLD=55`). In the sweep on these clips, 30 was already the best `MEDIUM_THRESHOLD` for balanced accuracy on the acted clips (69.4%). `HIGH_THRESHOLD` is flat from 40 to 55; raising it to 60 would drop one false High (the Marathi clip at 57) but 80 would still leave the Marathi false High at 84, and 85 suppresses every true High too. No threshold value fixes the reliability problem. Changing thresholds on this many clips would be overfitting; collect real, consented, officer-labelled calls before tuning in earnest.
 
+## Live analysis performance
+
+Full results, method, limitations and options: [`evaluation/live_performance_results.md`](evaluation/live_performance_results.md); consolidated raw data: `evaluation/live_performance_results.json`.
+
+The benchmark (`evaluation/live_performance.py`) logs in through the normal endpoint, opens real Socket.IO **WebSocket** clients and sends 4 s / 16 kHz mono WAV windows every 2 s, matching `frontend/static/live.js`. It measures client end-to-end latency (`audio_window` sent → matching `window_result` received), server-reported latency, trend, 30 s buckets and the server process's RSS/private memory/CPU. It was run on an **isolated server** (port `5055`, temporary DB) on one CPU-only Windows 11 laptop (Intel Core Ultra 5 225H, 14 logical cores, 16 GB RAM, machine under memory pressure), using four overlapping windows looped from one public neutral Hindi clip (`vaani_147_neutral.wav`). **It is not a real browser-microphone or real-call test.** Install the evaluation-only client dependency with `python -m pip install websocket-client` (not needed by the app).
+
+| Run (server variant) | Clients | Client latency min / median / p95 / max (ms) | Private memory change | Outcome |
+|---|---:|---|---|---|
+| Baseline (current default) | 1 | 615.9 / **690.7** / 741.7 / 751.6 | 2.55 → 4.21 GB (+1.66 GB in 59 s) | 30/30 windows, no errors; memory grows |
+| Sustained (current default) | 1 | 407.7 / **717.8** / 796.2 / 815.1 | 1.78 → 4.49 GB (+2.71 GB in 97 s) | **Stopped early** at 49/150 windows by 4.5 GB safety guard |
+| Concurrent 2 (current default) | 2 | 562.7 / **861.9** / 1533.5 / 1553.6 | 1.77 → 3.99 GB (+2.22 GB in 40 s) | 40/40 windows, no errors; usable but tail ~1.5 s |
+| Concurrent 3 (current default) | 3 | 703.4 / **1830.6** / 2986.3 / 3168.0 | 1.76 → 4.34 GB (+2.58 GB in 30 s) | 45/45 windows; queues, ~1.7–3.2 s |
+| Sustained diagnostic (`async_handlers=False`) | 1 | 537.0 / **687.8** / 753.9 / 1068.1 | 1.75 → 1.92 GB (+0.16 GB over 5 min) | **150/150 windows over 300 s**; no trend (-0.24 ms/min) |
+| Concurrent 3 diagnostic (`async_handlers=False`) | 3 | 628.9 / **2413.7** / 4027.6 / 4477.3 | 1.87 → 2.12 GB (+0.26 GB in 60 s) | 90/90 windows; slower per-client medians 1.84–3.11 s |
+
+What this means:
+
+- **Single live session latency is about 0.7 s** end-to-end (0.62–0.75 s range in the baseline), well inside the 2 s hop. Over the complete 5-minute diagnostic run it did not degrade (first vs last quintile median -17.5 ms; 30 s bucket medians 673–700 ms), with one 1068 ms outlier. Each window costs about 3 CPU-seconds; the sustained single-session run averaged ~1.6 cores.
+- **The default server shows leak-like committed-memory growth during live analysis.** Flask-SocketIO's default `async_handlers=True` starts a new handler thread for every Socket.IO event, so every `audio_window` creates a thread. Private committed memory grew ~55 MB per window (about 1.6 GB/min at the 2 s cadence); working-set RSS looked flat only because pages were paged out. A direct check showed repeated calls on the main thread stayed flat at ~1.82 GB private, while fresh-thread calls added ~40–60 MB each. The exact allocator/thread-local owner inside PyTorch/FunASR is not isolated. On a 16 GB machine this can exhaust commit/pagefile over a few minutes; the 5-minute default run was stopped at 97 s by the evaluation script's 4.5 GB guard.
+- **Diagnostic `async_handlers=False` avoids the per-event threads** and completed the full 5-minute run with stable memory and latency. It is only available through `evaluation/perf_server.py --single-thread-handlers`; **not applied to `backend/app.py`**.
+- **Concurrency is limited by one model lock.** `EmotionModel.predict` serialises `AutoModel.generate` with `_infer_lock`, so throughput is about 1.4–1.5 windows/s. Two sessions fit with modest queueing; three sessions (1.5 windows/s demand) saturate it and results lag by 1–2 steps (median 1.8–2.4 s, max 3.2–4.5 s). No requests failed in any run; they queued.
+- **Options (unapplied, need their own testing):** stop creating a thread per event (e.g. `async_handlers=False` or a fixed worker), apply per-session backpressure/single-flight so stale windows are skipped when busy, use a bounded shared inference queue with fair scheduling, or reduce inference cost/use GPU. Multiple processes would each load another ~1.8 GB model copy and need shared session/rate-limit state. See the detailed report for trade-offs.
+
+**Not tested:** real Chrome/Edge microphone capture, real network/TLS/nginx, varied speakers/emotions/noise/silence, polling transport, runs longer than 5 minutes, other CPUs/OS/GPUs, or 2–3 clients beyond 40–60 s. The diagnostic option is not production code.
+
 ## Tuning urgency
 
 Open `backend/config.py`: `URGENCY_WEIGHTS`, `SUSTAIN_WINDOWS`, `HIGH_THRESHOLD`, `MEDIUM_THRESHOLD`.
@@ -490,6 +522,7 @@ These are reasoned starting values, checked for sensitivity on the small public 
 - **End-to-end smoke test:** `tests/smoke_test.py` logs in, sends a synthetic 6 s tone to `/analyse` and checks the result shape.
 - **RAVDESS evaluation:** `evaluation/ravdess_results.md` was produced by running `evaluate_ravdess.py` on 140 clips (see Evaluation above).
 - **Regional-language validation:** `evaluation/validation_results.md` was produced by running `validate_urgency.py` on 108 public clips (see Validation above). It covers small acted Hindi/Urdu, weak-tagged Hindi narration, neutral Marathi read speech and mixed-tone Indian English. It is **not** real call data, and it found weak acted Hindi/Urdu accuracy, false alarms on neutral Marathi, and a confidence flag that did not warn on the acted Hindi/Urdu errors.
+- **Live performance evaluation:** `evaluation/live_performance_results.md` and `.json` were produced by running `live_performance.py` against an isolated server on port `5055` with pre-encoded windows from one public Hindi clip over WebSocket on a CPU-only Windows laptop. It measured a 1-client baseline, a 1-client 5-minute sustained diagnostic, 2- and 3-client concurrency, and a diagnostic server with `async_handlers=False`. The default-server 5-minute run was stopped early at 97 s / 49 windows by the script's 4.5 GB private-memory guard because default per-event handler threads grew committed memory ~55 MB/window. It did **not** test a real browser microphone/network, calls longer than 5 minutes, more than 60 s of concurrency, HTTP polling, or non-Windows/GPU hardware. The `async_handlers=False` diagnostic is not enabled in `backend/app.py`; treat the memory growth and 3-session saturation as known limitations and decide on a fix separately.
 - **Real browser session:** please verify login, consent, live recording, save, reviewing, export buttons, password change, the Users page (create, deactivate/reactivate, reset password), the audit page **including its user/action/date filters**, and logout manually in Chrome/Edge on your machine.
 - **Deployment guide:** the nginx/TLS/systemd/Ubuntu steps and backup cron example are documented examples that have **not** been run against a live nginx + certbot server from this Windows workstation. Secure-cookie config, trusted-proxy headers, audit filters and backup/restore are covered by automated tests; verify the server-specific steps on the target machine before relying on them.
 - The FunASR call (`AutoModel.generate` with a NumPy array, `labels`/`scores` keys) follows the documented emotion2vec+ usage; if the array input fails, the code falls back to a temporary WAV automatically.

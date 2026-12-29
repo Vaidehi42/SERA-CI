@@ -1,5 +1,5 @@
 {
-  "generatedOn": "2026-12-28",
+  "generatedOn": "2026-12-29",
   "model": "openai/whisper-small",
   "note": "Labels are derived from dataset emotion tags, not real cybercrime calls.",
   "records": [
@@ -26,7 +26,7 @@
         "text": "मैं अई स्तोर की लगातार बदलती रिटन्पूलिसी से पुरी तरह तंगा चुका हूँ",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 19779
       },
       "asrWallSeconds": 19.896
@@ -54,7 +54,7 @@
         "text": "हम पहले हीस्ठार मिरा बहुत सकों, मैना. मुझे भार-भार वही सावालात पूचना बन्द करो!",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 8090
       },
       "asrWallSeconds": 8.232
@@ -82,7 +82,7 @@
         "text": "तुम मुझे मन्सिलतक पहोचने के लिये, मूसल सल गलात रास्ते की हूं दिखार है हो? क्या तुम बागल हो!",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6804
       },
       "asrWallSeconds": 6.929
@@ -110,7 +110,7 @@
         "text": "मुछे इस होतल मैं, नलके पानी कर जायका प्शंद नहीं आता. ये बहुत खराव है!",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6535
       },
       "asrWallSeconds": 6.647
@@ -138,7 +138,7 @@
         "text": "मुझे यकीन आता के आप मुज्से यह फूछ रहे हैं के आच खया करना है?",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5387
       },
       "asrWallSeconds": 8.083
@@ -166,7 +166,7 @@
         "text": "मخالیप team की तरह से की गया हि, खुल्लम खूल्ला दोकत है. शर्मनाएक फीट!",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6581
       },
       "asrWallSeconds": 9.154
@@ -194,7 +194,7 @@
         "text": "महंगी दुकान पर क्यरिदारी करते वाख्त, मैं हो खुड को कमतर महसूस करता हू.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6448
       },
       "asrWallSeconds": 6.553
@@ -222,7 +222,7 @@
         "text": "गेंद को इतना जीयाडा जुर से मैरि तरह वापस मत्मारो, मुझे चोट लक सकती है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6848
       },
       "asrWallSeconds": 6.979
@@ -250,7 +250,7 @@
         "text": "मुझे पेत के मसाल कर दर है, जो मेरे समिस्टर में खलल ताल सकते है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6365
       },
       "asrWallSeconds": 6.462
@@ -278,7 +278,7 @@
         "text": "सुबह केरल चायका एक गिलास मुझे तरो ताजा गर देता है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5513
       },
       "asrWallSeconds": 5.667
@@ -306,7 +306,7 @@
         "text": "जब में सुभा पने ग्रोब के सात वरसिष करता हूँ, तो मुझे अतमाम का एहसास होता है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 7056
       },
       "asrWallSeconds": 7.205
@@ -334,7 +334,7 @@
         "text": "हलो रवी, मैंने नतायज को देकहा, और वो बहुत उम्मिध अफसा नजर आते है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5992
       },
       "asrWallSeconds": 6.099
@@ -362,7 +362,7 @@
         "text": "रब में, और सुभा किस्तीक है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4526
       },
       "asrWallSeconds": 4.637
@@ -390,7 +390,7 @@
         "text": "जब मैं एक ट्रानस्वर कर रहा था, तो मेरी सिम्तुर भंड हो गया.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5795
       },
       "asrWallSeconds": 5.918
@@ -418,7 +418,7 @@
         "text": "मैंने पान हर जगातलास कर लिया, लेकिन एक भी नहीं मिला.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5174
       },
       "asrWallSeconds": 5.297
@@ -446,7 +446,7 @@
         "text": "मैं अमेजोन पर उनकी, औन्लायन अडर पूसिसिंकी रहतार से मुतास्सिर हूँ.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5859
       },
       "asrWallSeconds": 5.969
@@ -474,7 +474,7 @@
         "text": "गेंटोक के पहारुम पर, तल्यो आब थाप का मनिसर दिल फरेभ होता है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4929
       },
       "asrWallSeconds": 5.03
@@ -502,7 +502,7 @@
         "text": "इस video game में एक ग़ार मुत्वाखिप यह जीद की है, मैं इसे बन्ध नहीं कर सकता.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5284
       },
       "asrWallSeconds": 5.373
@@ -530,7 +530,7 @@
         "text": "इतनी मुदाफियात करना बंद करो. और मैं जो कहेर हा हूँ वो सुनो.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4967
       },
       "asrWallSeconds": 5.091
@@ -558,7 +558,7 @@
         "text": "माल्याती मनसुबसाज कि नहां है, मुझे पागल कर रही है",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4457
       },
       "asrWallSeconds": 4.547
@@ -586,7 +586,7 @@
         "text": "आदा, मैंडम! यहां पहले मैं आया था. वो सीत मिरी है।",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4678
       },
       "asrWallSeconds": 4.778
@@ -614,7 +614,7 @@
         "text": "इस शाप्यंक दिस्तिक्त में सफाही का फुखदान ना गवार है",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4716
       },
       "asrWallSeconds": 4.814
@@ -642,7 +642,7 @@
         "text": "अची, फिल्मके मनाजर मुझे बहत भे चैं कर देते हैं",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4593
       },
       "asrWallSeconds": 4.71
@@ -670,7 +670,7 @@
         "text": "इसे काना तो चुरो मैं इस दिषको देख भी नहीं सकता",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4521
       },
       "asrWallSeconds": 4.621
@@ -698,7 +698,7 @@
         "text": "तरेई इस्तेशन पर सामांद रक्नी किसहुलते कितनी मैफोज हूँती है",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4926
       },
       "asrWallSeconds": 7.654
@@ -726,7 +726,7 @@
         "text": "जबास्मान, गरज और भिजली से चमक। होता मैंरा भेटा दहल गया.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4981
       },
       "asrWallSeconds": 5.054
@@ -754,7 +754,7 @@
         "text": "खोफनाक क्यु? क्या वो इतना मेंगा है",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6553
       },
       "asrWallSeconds": 6.719
@@ -782,7 +782,7 @@
         "text": "सामनी बज्रही मुसिकी की आवास, फदा को खुशी से भर देती है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 7141
       },
       "asrWallSeconds": 7.274
@@ -810,7 +810,7 @@
         "text": "दूभाय के शहर के हुफक, सह्रासे एक मसहोर कुन नजारा पीषकरता है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6117
       },
       "asrWallSeconds": 6.256
@@ -838,7 +838,7 @@
         "text": "इस दाक चोखलित तरेफ्यल की जैह्की की गेराई नागाविल टस्खीर है",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5669
       },
       "asrWallSeconds": 5.799
@@ -866,7 +866,7 @@
         "text": "तो जाएल के बरत्य इक्राजात को देक्कर, वाखैं अराधिल तुट जाता है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5801
       },
       "asrWallSeconds": 5.898
@@ -894,7 +894,7 @@
         "text": "मैं इस दाएमी तारिकी में सूर्ज की एक किरन तलाश कर रहा हो",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5786
       },
       "asrWallSeconds": 5.919
@@ -922,7 +922,7 @@
         "text": "दोक्तरने मुझे बताया किस्या भीतिस का कोही लाज नहीं है",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5617
       },
       "asrWallSeconds": 5.752
@@ -950,7 +950,7 @@
         "text": "मकामी कارिगरी का मैयार गेर मुत्वके तोर पर शान्दार है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5536
       },
       "asrWallSeconds": 5.673
@@ -978,7 +978,7 @@
         "text": "मैं हेरान होकर रहगया, जब जादूगर ने एक श्खस को गाईप कर दिया.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5956
       },
       "asrWallSeconds": 6.087
@@ -1006,7 +1006,7 @@
         "text": "मैं एक फोजी अदे पर मन्डलाते हुई UFO को देक्कर हहेरान हो",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5699
       },
       "asrWallSeconds": 5.832
@@ -1034,7 +1034,7 @@
         "text": "माके आतिही चख्यमे जुतना परना रोप वतीस्त्री ती हैं, रोप और गर्व में चोली दामन कनाता है. उबने हाथो से कोई काम न करती.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 8541
       },
       "asrWallSeconds": 8.651
@@ -1062,7 +1062,7 @@
         "text": "گوبر رگھو نکالتا بیلوں کو سانی رگھو دیتا، رگھو ہی جوتحے بالٹن منچ تھا۔ بولا کی آقے کچھ ایسی پھیری کہ اسے اب رگھو میں برایاں ہی برایاں نظراتی۔",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 7422
       },
       "asrWallSeconds": 7.513
@@ -1090,7 +1090,7 @@
         "text": "बाप ही नहीं सरगान उसके दुशमनता. बड़ा जिट्धी लगका है, पन்ना को तो कुछ समचता ही नहीं. भीचारी उसके दूलार करती है, खिलाती पिलाती है, ये सब उसी का फल है!",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 10363
       },
       "asrWallSeconds": 10.456
@@ -1118,7 +1118,7 @@
         "text": "جس لونڈے کو اپنہ غلام سمجھا اس کا محنت آکی گی۔ وہ سندر تھی، عوص تھا ابھی کچھ ایسی زادہ نہ تھی، جواینی اپنی پوری بہار پر تھی۔ کیا وہ کوئی دوسرا گھر نہیں کرت سکتی؟",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 7330
       },
       "asrWallSeconds": 7.453
@@ -1146,7 +1146,7 @@
         "text": "सند्या होगे लिए पन्ना इसी चिंता मैं तही किस अज़े खयाल आया, लडके गर में नहीं. ये बेलों के लुटने की भेला है. कहीं कोई लडका उंके नीछे ना आजाए.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 9990
       },
       "asrWallSeconds": 10.118
@@ -1174,7 +1174,7 @@
         "text": "अब्दूर पर कोन है, जि उंकी देख भाल करे का. रग्हु को मेरे लएके फृती आखो नहीं बहाते, कभी हसकर नहीं बोलता. गर से बार निकली तो देखा, रग्हु सामने जोप्रे में बैटھ",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 10216
       },
       "asrWallSeconds": 10.365
@@ -1202,7 +1202,7 @@
         "text": "गर में जाव, साज की भेला है गुरो आते हूंगे. रख्यूने विनी इस नित्रों से देखकर कहा. मैं तो हु ही का की? दर किस बात का! बड़ा लगका केटार बोला. का के?",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 10647
       },
       "asrWallSeconds": 10.767
@@ -1230,7 +1230,7 @@
         "text": "रग्यु दार्सनिक बहू से भोला, बच्छों के खानी पीने की है ही दिन है का कि. इस उमर में ना काया तो फिर क्या खाएंगे? मौर पहन्ना मुझे अच्छा भी नहीं मालुम हुता. लोग समज",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 10748
       },
       "asrWallSeconds": 10.896
@@ -1258,7 +1258,7 @@
         "text": "नाह कोंगी, जकर दू साडिया और मेत्ठालिया. तीस्रे दिन मुलिया मैं के से आगगेई? दर्वाजे पर नगाडे बचे, शेहनायों की मदृर धूनी अकाष में गुझने लगी. मौदिखाव",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 10408
       },
       "asrWallSeconds": 10.581
@@ -1286,7 +1286,7 @@
         "text": "ملیا میںکے سے ہی جھلی بہنیاں آئی تھی، میرا شوہر چھاتی پھاڑ کر کام کریں اور پنا رانی بنی بیٹھ رہے اس کے لدھ کی رائی حزادِ بنے گھونے۔ ملیاسی یہ برداشت نہ ہوگا",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 7784
       },
       "asrWallSeconds": 7.948
@@ -1314,7 +1314,7 @@
         "text": "ایک دن اس نے رگھو سے کہا، تمیس طرح گلام کرنے ہو تو کرب مجھ سے نہ ہوگئی۔ رگھو تو پھر کیا کروں؟ تُھی ہی باتا؟ لڑکہ تو ابھی گھر کا کام کرنے لایا قبض نہیں ہے۔ مولیا",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 7109
       },
       "asrWallSeconds": 7.239
@@ -1342,7 +1342,7 @@
         "text": "उसे जिँ स्मात कर बहीं ता हो यतनी जल्द सिर पर आपडी. अब अकर उसने भुध थक्खो ठंबो किया, तो साल चै महने और काम चलेगा. बस आगे ये दोंगा चलत नजर नहीं आता.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 9961
       },
       "asrWallSeconds": 10.132
@@ -1370,7 +1370,7 @@
         "text": "फिर तुम क्यो नहीं हूँ से चोर दिते, जैसे चाहे रहे, हमारा भी बहगوान है. पन्ना ने दांतो से जीव डवाखकर कहा. चॉb! मेरे सामने यसी बात बूलकर भीना करना. रगु तुम्हरा �",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 9082
       },
       "asrWallSeconds": 9.182
@@ -1398,7 +1398,7 @@
         "text": "कहां उत्टके है, सुनू. आज दियोर की दिन लगके मेला देखने ना जाएंगे? मौल्या! अपनी काखी से कहो पैसे निकालें कालकर क्या करेंगी? खृती पर कुंजी लटक रही थे",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 8427
       },
       "asrWallSeconds": 8.569
@@ -1426,7 +1426,7 @@
         "text": "علک ہونی کی اس نے سوپن میں بھی کلبنا نہ کی تھی۔ اس نے گاہوں میں دو چار پریورے کو علگ ہوتے دیکھاتا، وہ خوب جانتا تھا روٹی کے ساتھ لوگوں کی حردائیں بھی علق ہو جاتے ہیں اپنی ہمیشہ کیلئے غیر ہو جاتے ہیں",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6885
       },
       "asrWallSeconds": 7.039
@@ -1454,7 +1454,7 @@
         "text": "कही मुई दिकाने लायक रहूंगा? मुल्या, तो मैरा ये लोगوں के सात निभाह ना होगा. रग्खु! तो तु अलग होजा! मुझे आपने सात किम बसीटती है",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 9109
       },
       "asrWallSeconds": 9.257
@@ -1482,7 +1482,7 @@
         "text": "जिस देन इस गर में 2 चुलही जलेंगे, उस देन मैरे कलेजी की 2 तोक्लि हूँटाएंगे. बय ये छोत नहीं से सकता है! तुझे जो तक्लीप हो, वो मैं दूर कर सकता हो! माल अस्बाः की माल कि",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 9204
       },
       "asrWallSeconds": 9.306
@@ -1510,7 +1510,7 @@
         "text": "रग्हुने आसुबरी आको से पंना को देखता, का कि तूभी फागल हो गये क्या? जानती नहीं, दो रोटिया होते ही, डो मन ہو जाते है. पंना",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 7111
       },
       "asrWallSeconds": 7.255
@@ -1538,7 +1538,7 @@
         "text": "तो कुशी से देद हूँ, चाहि तमसे अलक हो जाूं. पर जिस गडी पुकारोगे कुत्ने कितर है दोडी होंकी. ये बॉलकर भीने सुझना कि तमसे अलकोखर में तमहरा भृरा चेत हूंकी",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 8698
       },
       "asrWallSeconds": 8.842
@@ -1566,7 +1566,7 @@
         "text": "आस्मान कियो तक्तकी लगी थे, और अंहु से आसु भेर है दे. पन्ना की बाते सूनकर मुलिया समज गई के अपने पाव बारहे हैं. चट्पषृटॉती गर में जाडू लगाए चूलह जलाया �",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 9272
       },
       "asrWallSeconds": 9.424
@@ -1594,7 +1594,7 @@
         "text": "دونوں کی پنچائتیں علق ہوتی ہیں مولیا کو کوئے پر دو تین بہور میں لگ گئی۔ ایک نے پوچھا، آج تو تماری بڑھیا بہت رود ہو رہی تھی؟ مولیا نے ویجاِ کے گرف سے کہا",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6087
       },
       "asrWallSeconds": 6.238
@@ -1622,7 +1622,7 @@
         "text": "سر پر ہاتھ رکھ کر دوار کی طرف تاق تھا، ملیا۔ کچھ کہتی ہو کوسنائی دیتا ہے؟ روتی تیہرے جاؤ نحا و رگھوں۔ سنتُ رہا ہوں کیا بھیرا ہوں؟",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5947
       },
       "asrWallSeconds": 6.093
@@ -1650,7 +1650,7 @@
         "text": "पन्ण, जब उसका जी चहे का खायंगे. तु भितकर खाले? तु जीन बातो से कै मотलम? जिसका जी चहे का खायगा, जिसका जी ना चहे का ना खायगा. जब हो और उसकी वीवी अलग रहने पर त�",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 8825
       },
       "asrWallSeconds": 8.966
@@ -1678,7 +1678,7 @@
         "text": "کیدار، واہ تب کیوں نا بولیں گے؟ رگھو نے تین اور لڑکوں کو دروازِ پر خودِ دیکھا۔ پر کچھ بولا نہیں۔ پہلے تو وہ گھر کے باہر نکلتی ہی انہیں ڈات بیٹھتا تھا۔ پر آج وہ مورطی کے سمان نش چل بیٹھا رہا۔",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 7225
       },
       "asrWallSeconds": 7.372
@@ -1706,7 +1706,7 @@
         "text": "अब लिँकों कुछ सहस हूँ, कुछ दूरा और आगे भड़े. रग्यू अप भीन बोला, कैसे पोले? वो सोच रहात हा, काके ने लएकों को खिला पिला दिया, मुझसे पूट्षा थक नहीं.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 9052
       },
       "asrWallSeconds": 9.196
@@ -1734,7 +1734,7 @@
         "text": "اس کا دل مصوص کر رہ جاتا تھا لیکن محسِ کچھ نہ کہ سکتا تھا۔ لڑکوں نے دیخوا کی یہ بالکول نہیں بولتے تو نربائ ہو کر چال پڑے، صحصہ ملیا نے آقر کہا اب توت ہوگئے کے ابھی نہیں",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 7099
       },
       "asrWallSeconds": 7.214
@@ -1762,7 +1762,7 @@
         "text": "अग, मुर्तानी के समया हैं.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 3692
       },
       "asrWallSeconds": 3.789
@@ -1790,7 +1790,7 @@
         "text": "رگون لڑکوں کو لیکر باق سے لوٹا تو دیکھا مولیہ ابھی تک جھوپنے میں کھڑی ہے۔ بولا، تو جا کر کھا کیوں نہیں لیتی؟ مجھے تو اس بلعب ہوخ نہیں ہیں۔ مولیہ اینٹھ کر بولی۔",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6380
       },
       "asrWallSeconds": 6.517
@@ -1818,7 +1818,7 @@
         "text": "आब हुक क्यों लगेगी? भाहियोंने खाया, वो तमहरी पेत में फूँछी गया होगा. रग्ष्गृने दाध पीसकर का. मुझे जला मत्मौलिया, नहीं अच्छना होगा!",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 8340
       },
       "asrWallSeconds": 8.462
@@ -1846,7 +1846,7 @@
         "text": "मैं उनके बले किलीए भी कोई बात कहुं, तो दूया ही कहेगी क्या अपने बाइयों को लूटे लेता है. जा मुझे चोर दे! आवही मुस से कुछ ना कहाया जाएका. मौलीया मैं कसम रहाखा द�",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 9042
       },
       "asrWallSeconds": 9.188
@@ -1874,7 +1874,7 @@
         "text": "رگھو دیکھ ابھی کچھ نہیں بگڑا ہے اپنہ ہٹ چھوردے مولیہ ہمارا ہی لحوب یہ جو کانیں نہ اٹھے رگھوں نے کانوں پر حاتھ رکھ کر کہا یہ تُونے کیا کیا مولیہ",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5884
       },
       "asrWallSeconds": 6.016
@@ -1902,7 +1902,7 @@
         "text": "मैं तो उठी रहाता, चल क्यलू! नहाने दोने कुझा है. लिकि नितना कहे देता हूं कि छाहे चार की जगे चेर उटीया काजाू. चाहे तो मुझे गी के मٹके ही में डौवादे. पर ये दाएग",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 8901
       },
       "asrWallSeconds": 9.011
@@ -1930,7 +1930,7 @@
         "text": "अदिती या सुट्येत, फीनिकसला जाूं ती थे चाहली आप दिवस रहुन अक हर पालतھ कारनार है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5855
       },
       "asrWallSeconds": 6.002
@@ -1958,7 +1958,7 @@
         "text": "मलाद जे कही करताये हिल, तेमी करें. कै काम है?",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4338
       },
       "asrWallSeconds": 4.494
@@ -1986,7 +1986,7 @@
         "text": "गडाचा पस्टिमबाजुला, एक अंख्तया सर्खा सूर्का आहे",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5797
       },
       "asrWallSeconds": 5.942
@@ -2014,7 +2014,7 @@
         "text": "मी तुम्हाला मडत करने सैंटिया है, मी तुम्हाला काई मडत करो सकतो.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5253
       },
       "asrWallSeconds": 5.435
@@ -2042,7 +2042,7 @@
         "text": "इशान शर्महा मातेना नव्रातिलोवाचा आवर्ता क्रिकेट पतु है, तयाचा सामनाती कदिच्सूक्वत नहीं.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6227
       },
       "asrWallSeconds": 6.385
@@ -2070,7 +2070,7 @@
         "text": "अख्शेंने यावर्षी बहर्पुर आभयस किला अतक परिष्रम गेतले और वर्गात एकोनिस वाला.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5784
       },
       "asrWallSeconds": 5.936
@@ -2098,7 +2098,7 @@
         "text": "पन, प्रेसलेत मदे बांग्यान सरका भावनी कोला वह नहीं है नविन पीडिला कधी करनार?",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5775
       },
       "asrWallSeconds": 5.912
@@ -2126,7 +2126,7 @@
         "text": "आरे, अता मी स्विताची स्थुती कसी बरकरो?",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4238
       },
       "asrWallSeconds": 4.358
@@ -2154,7 +2154,7 @@
         "text": "अता, सिंटीकेट बन्केची तेरावी शाख हा महातमा फुलें मन्धैजवल उगरते आहे, परவाती थी चा उदगातन समारमभा आहे.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6933
       },
       "asrWallSeconds": 7.085
@@ -2182,7 +2182,7 @@
         "text": "काई दे विश्यक कतह, रोचकस्तर",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 3661
       },
       "asrWallSeconds": 3.81
@@ -2210,7 +2210,7 @@
         "text": "कदा चित मला तुम्या कामात, कही मडद करता ही, में तुम्या साथी कही सोधूनानु सकते.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5556
       },
       "asrWallSeconds": 5.696
@@ -2238,7 +2238,7 @@
         "text": "अदिती पर्वा, यंकोन में गेली हूती तेवा थितलय का रस्ते वर तिला जिम कैरीच सा फुत्रा धिस्ला.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6423
       },
       "asrWallSeconds": 6.577
@@ -2266,7 +2266,7 @@
         "text": "कलकत्याद उन पर्डला हे",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 3661
       },
       "asrWallSeconds": 3.78
@@ -2294,7 +2294,7 @@
         "text": "के ती प्री ही हासनमां प्रबतजले लिए पन्रावी महिला है, अचा ती ला रास्त आभिमाना है.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5682
       },
       "asrWallSeconds": 5.814
@@ -2322,7 +2322,7 @@
         "text": "ख्रिकेत अनी आस्टल्यान फुधभोल जबवर चे आइत्या सिक समपंद हैत, और नहीं क्याडू में लगा पाताई रहा थ.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 6593
       },
       "asrWallSeconds": 6.746
@@ -2350,7 +2350,7 @@
         "text": "कुद्तरकर अनी गने सब्यंकर है मूमभाितल्या JJ school of arts ॐ, ौLF Arts ॐ , ृ, ॉ, ै, ॉ",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5673
       },
       "asrWallSeconds": 5.862
@@ -2378,7 +2378,7 @@
         "text": "एक हादा गेम किरून, तो महला सांत्ताता मरु सकते.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4247
       },
       "asrWallSeconds": 4.389
@@ -2406,7 +2406,7 @@
         "text": "काई रकतनै मी वाट्पहिं",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4042
       },
       "asrWallSeconds": 4.192
@@ -2434,7 +2434,7 @@
         "text": "अर्चना से जनम, 2007-2007 तिल जून्य महींत नासिक इते जाला.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4946
       },
       "asrWallSeconds": 5.068
@@ -2462,7 +2462,7 @@
         "text": "अंतर रश्ट्यास्तरावर ही या गदने कि सकल गेना ताली.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4788
       },
       "asrWallSeconds": 4.921
@@ -2490,7 +2490,7 @@
         "text": "आज सिंगापुर में कीमन्तब मन अट्टवी सोंसल्य सैसल असान्दाज है",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 5337
       },
       "asrWallSeconds": 5.486
@@ -2518,7 +2518,7 @@
         "text": "आदित्यने गेला महींात है सिकھर सर केली, अनि तो या सिक्हरावर आपले पारोणारा अक्करावा गिर्यारोहक बनला.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 14990
       },
       "asrWallSeconds": 15.121
@@ -2546,7 +2546,7 @@
         "text": "अनुजा चा जन में, एको निस्ये आत्हींण नू साला तिल करते क्यमैंयात बंदारा इते जाला.",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 741352
       },
       "asrWallSeconds": 741.535
@@ -2574,7 +2574,7 @@
         "text": "आज ही माचल प्रतेशात कमान ताब मां, पुझिन साँश असल असाँण दागा है",
         "language": "auto",
         "model": "openai/whisper-small",
-        "note": "Keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
+        "note": "Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi transcription can contain errors; treat this as a supplementary cue, not evidence or a replacement for human judgment.",
         "latencyMs": 4561
       },
       "asrWallSeconds": 4.69

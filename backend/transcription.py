@@ -10,11 +10,20 @@ This module is deliberately separate from the acoustic emotion pipeline:
 The keyword cue is NOT added to the acoustic urgency score. It is returned
 separately so officers can see the two signals come from different sources.
 
+Evaluation status: EXPERIMENTAL AND UNVALIDATED on real distress language.
+On the 92-clip public acted/read validation set this produced 0 keyword hits;
+root-cause review found Whisper auto-language misdetection (including Hindi
+audio emitted in Urdu script), ASR word/spacing/truncation errors, one 741.5 s
+outlier, and that the validation labels are emotion-prosody tags rather than
+distress-vocabulary labels. That result is not treated as proof keyword cues
+are ineffective; a meaningful test needs clips labelled for actual distress
+language present.
+
 Accuracy caveat: automatic speech recognition for Hindi/Marathi (and
-Urdu/Hinglish or noisy phone audio) makes mistakes, and a fixed word list
-cannot understand context, negation or paraphrased distress. A "No" keyword
-cue does not mean a call is safe. This is a supplementary cue only, never a
-replacement for human judgment.
+Urdu/Hinglish or noisy phone audio) makes mistakes, including choosing the
+wrong language/script, and a fixed word list cannot understand context,
+negation or paraphrased distress. A "No" keyword cue does not mean a call is
+safe. This is a supplementary cue only, never a replacement for human judgment.
 """
 import logging
 import queue
@@ -29,15 +38,15 @@ import config
 
 log = logging.getLogger("sera.transcription")
 
-NOTE = ("Supplementary signal from automatic speech recognition (ASR). ASR can "
-        "mis-transcribe Hindi/Marathi speech and a keyword list cannot understand "
-        "context or paraphrasing. A 'No' cue does not mean the call is safe. This is "
-        "separate from the acoustic urgency score and is not a replacement for human "
-        "judgment.")
+NOTE = ("Experimental, unvalidated supplementary signal from automatic speech recognition "
+        "(ASR). ASR can mis-transcribe Hindi/Marathi or choose the wrong language/script, and "
+        "a keyword list cannot understand context or paraphrasing. A 'No' cue does not mean "
+        "the call is safe. This is separate from the acoustic urgency score and is not a "
+        "replacement for human judgment.")
 
-MODEL_NOTE = ("Keyword cue from an ASR transcript. Hindi/Marathi transcription can "
-              "contain errors; treat this as a supplementary cue, not evidence or a "
-              "replacement for human judgment.")
+MODEL_NOTE = ("Experimental, unvalidated keyword cue from an ASR transcript. Hindi/Marathi "
+              "transcription can contain errors; treat this as a supplementary cue, not "
+              "evidence or a replacement for human judgment.")
 
 # ---------------------------------------------------------------- keywords ---
 # Conservative word/phrase lists for Hindi, Marathi, common Hinglish/Marathi

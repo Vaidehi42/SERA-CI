@@ -174,9 +174,12 @@ LIMITATIONS = ("Indicative signals only; not evidence of intent, honesty or guil
                "Hindi/Urdu/Marathi/Indian-English checks), not on real calls: accuracy on "
                "Hindi, Marathi, Indian accents and phone-quality audio is unknown, and some "
                "neutral Marathi read clips produced false alarms. The optional keyword cue "
-               "comes from automatic speech recognition and a word list (separate from the "
-               "acoustic urgency score); ASR can mis-transcribe Hindi/Marathi and cannot "
-               "understand context, so a 'No' keyword cue does not mean the call is safe.")
+               "is experimental and unvalidated and comes from automatic speech recognition "
+               "and a word list (separate from the acoustic urgency score); ASR can "
+               "mis-transcribe Hindi/Marathi or choose the wrong language/script, and a word "
+               "list cannot understand context, so a 'No' keyword cue does not mean the call "
+               "is safe. The cue is not proven ineffective either; a real test needs clips "
+               "labelled for actual distress language present.")
 
 
 def keyword_indicator(cue):

@@ -526,7 +526,7 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
               <div class="summary-item"><span class="label">Keyword-based concern (separate ASR signal)</span><div class="action-text" id="live-keyword">-</div></div>
               <div class="summary-item"><span class="label">Delay per update</span><div class="action-text" id="live-latency">-</div></div>
             </div>
-            <p class="indicator-note" style="margin-top:12px">Keyword-based concern comes from automatic speech transcription and a word/phrase list; it is a supplementary cue separate from the emotion-based urgency score and may contain ASR errors. It is not evidence or a replacement for human judgment.</p>
+            <p class="indicator-note" style="margin-top:12px">Experimental and unvalidated: keyword-based concern comes from automatic speech transcription and a word/phrase list; it is a supplementary cue separate from the emotion-based urgency score and may contain ASR errors (including the wrong language/script). It is not evidence or a replacement for human judgment.</p>
             <div id="live-timeline" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:18px" aria-label="Live emotion timeline"></div>
             <p class="indicator-note" id="live-status" role="status"></p>
           </div>
@@ -604,7 +604,7 @@ body.auth-locked .nav,body.auth-locked main,body.auth-locked .footer{display:non
           <ul class="indicator-list" id="r-indicators"></ul>
           <div style="margin-top:18px;padding-top:16px;border-top:1px solid var(--border)">
             <h4 style="margin-bottom:6px">Transcription-based keyword cue <span class="conf-value">(separate from acoustic urgency)</span></h4>
-            <p class="card-sub" style="margin-bottom:8px">Automatic speech recognition (ASR) transcript and Hindi/Marathi distress keyword matching. ASR can make mistakes, and this is a supplementary cue only — not part of the emotion-based urgency score and not a replacement for human judgment.</p>
+            <p class="card-sub" style="margin-bottom:8px">Experimental and unvalidated: automatic speech recognition (ASR) transcript and Hindi/Marathi distress keyword matching. ASR can make mistakes (including the wrong language/script), and this is a supplementary cue only - not part of the emotion-based urgency score and not a replacement for human judgment.</p>
             <div id="r-keyword-detail" class="indicator-note" style="font-style:normal;color:var(--white)"></div>
           </div>
           <p class="indicator-note">Indicative only. These signals do not establish distress, deception or criminal intent.</p>
